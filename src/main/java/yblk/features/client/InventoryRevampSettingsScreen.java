@@ -24,16 +24,17 @@ import java.util.Locale;
 import java.util.Map;
 
 public class InventoryRevampSettingsScreen extends BaseSettingsScreen {
-        private static final int PANEL = 0xFF16161C;
+        private static final int PANEL = yblk.features.client.ui.UiFrames.tint(0xFF121218, InventoryRevampSettingsScreen.ACCENT, 8);
     private static final int ACCENT = 0xFF7EB6D9;
     private static final int CHECK = 9;
-    private static final int ROW = 15;
+    private static final int ROW = 18;
     private static final int PANEL_W = 380;
 
     private final List<Hit> hits = new ArrayList<>();
     private EditBox itemBox;
     private String pickedBonus = "";
     private EditBox slotsBox;
+    private final yblk.features.client.ui.ScrollMotion wheelMotion = new yblk.features.client.ui.ScrollMotion();
     private int scroll;
     private int maxScroll;
     private int panelL;
@@ -57,20 +58,24 @@ public class InventoryRevampSettingsScreen extends BaseSettingsScreen {
         panelL = (width - Math.min(PANEL_W, width - 16)) / 2;
         panelR = width - panelL;
         panelTop = 22;
+        pages(panelL+8,panelR-6,panelTop+5,"bag armor");
         panelBottom = height - bottomPad - btnH - 6;
-        contentTop = panelTop + 8;
+        contentTop = panelTop + 29;
 
+        String oldItem = itemBox == null ? pickedBonus : itemBox.getValue();
+        String oldSlots = slotsBox == null ? "" : slotsBox.getValue();
         itemBox = new TextField(font, panelL + 12, 0, 180, 16, Component.empty());
         itemBox.setMaxLength(128);
         itemBox.setHint(Component.translatable("screen." + Features.MODID + ".inventory_revamp.item_hint"));
-        if (!pickedBonus.isEmpty()) {
-            itemBox.setValue(pickedBonus);
+        if (!oldItem.isEmpty()) {
+            itemBox.setValue(oldItem);
         }
         addRenderableWidget(itemBox);
 
         slotsBox = new TextField(font, panelL + 12, 0, 36, 16, Component.empty());
         slotsBox.setMaxLength(3);
-        slotsBox.setHint(Component.literal("slots"));
+        slotsBox.setHint(Component.translatable("screen.features.ui.units"));
+        slotsBox.setValue(oldSlots);
         slotsBox.setFilter(s -> s.isEmpty() || s.chars().allMatch(Character::isDigit));
         addRenderableWidget(slotsBox);
 
@@ -83,11 +88,20 @@ public class InventoryRevampSettingsScreen extends BaseSettingsScreen {
                 Component.translatable("gui.done"), this::onClose));
     }
 
+    @Override
+    protected void pageChanged() {
+        scroll = 0;
+        wheelMotion.snap(0);
+        hits.clear();
+    }
+
+    private int cellStep() {
+        return Math.min(20, Math.min((panelR-panelL-32)/15, Math.max(12,(panelBottom-contentTop-96)/3)));
+    }
+
     private int measureContentHeight() {
-        int y = 0;
-        y += 12; // hint
-        y += 12 + ROW; // options + keep items
-        y += 8 + 12 + 12; // bonuses section + format hint
+        if (page == 0) return 73 + 3 * cellStep() + ROW;
+        int y = 24;
         y += 18; // add row
         y += FeaturesConfig.armorBonuses.size() * ROW;
         y += 8 + 16; // reset
@@ -96,14 +110,13 @@ public class InventoryRevampSettingsScreen extends BaseSettingsScreen {
     }
 
     private void syncBoxes() {
-        // Must match render(): hint + options section + keep row + gap + bonuses section + format hint
-        int y = contentTop - scroll + 12 + 12 + ROW + 8 + 12 + 12;
+        int y = contentTop - scroll + 24;
         itemBox.setX(panelL + 34);
         itemBox.setY(y);
         itemBox.setWidth(Math.max(60, panelR - panelL - 34 - 36 - 8 - 54 - 12));
         slotsBox.setX(itemBox.getX() + itemBox.getWidth() + 4);
         slotsBox.setY(y);
-        boolean visible = y + 16 > panelTop + 2 && y < panelBottom - 2;
+        boolean visible = page == 1 && y + 16 > contentTop - 3 && y < panelBottom - 2;
         itemBox.visible = visible;
         itemBox.active = visible;
         slotsBox.visible = visible;
@@ -112,6 +125,7 @@ public class InventoryRevampSettingsScreen extends BaseSettingsScreen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        scroll = wheelMotion.update(scroll, maxScroll);
         hits.clear();
         contentH = measureContentHeight();
         maxScroll = Math.max(0, contentH - Math.max(1, panelBottom - contentTop - 4));
@@ -125,30 +139,44 @@ public class InventoryRevampSettingsScreen extends BaseSettingsScreen {
         FeaturesScreen.drawGradientBorder(graphics, panelL, panelTop, panelR - panelL,
                 panelBottom - panelTop, ACCENT, 0xFF0A0A0E);
 
-        graphics.enableScissor(panelL + 2, panelTop + 2, panelR - 2, panelBottom - 2);
+        graphics.enableScissor(panelL + 2, contentTop - 3, panelR - 2, panelBottom - 2);
 
         int x = panelL + 12;
         int y = contentTop - scroll;
 
-        graphics.drawString(font,
-                Component.translatable("screen." + Features.MODID + ".inventory_revamp.hint"),
-                x, y, 0x808088, false);
-        y += 12;
-
-        y = drawSection(graphics, x, y, "screen." + Features.MODID + ".inventory_revamp.options");
+        if (page == 0) {
+            graphics.drawString(font,Component.translatable("screen.features.ui.baghint"),x,y,0xFFCFDFE8,false);
+            int slots = 0;
+            if (minecraft.player != null) {
+                for (ItemStack armor : minecraft.player.getArmorSlots()) slots += FeaturesConfig.bonusFor(armor);
+                slots += yblk.features.compat.CuriosInventoryBonus.bonusSlots(minecraft.player);
+            }
+            slots = Mth.clamp(slots,0,45);
+            y += 19;
+            graphics.drawString(font, Component.translatable("screen.features.ui.baglabel"),x,y,0xFF9CD9FF,false);
+            graphics.drawString(font,slots+" / 45",panelR-55,y,0xFF93E4C0,false);
+            y += 14;
+            int step = cellStep();
+            int size = step - 2;
+            int gridX = (panelL+panelR-15*step-6)/2;
+            for (int i=0;i<45;i++) {
+                int col = i < 27 ? 3 + i%9 : i < 36 ? 12 + i%3 : i%3;
+                int row = i < 27 ? i/9 : (i%9)/3;
+                int px=gridX+col*step+(col<3?0:col<12?4:8), py=y+row*step;
+                graphics.fill(px,py,px+size,py+size,i<slots?0xFF599E91:0xFF253644);
+                graphics.fill(px,py,px+size,py+1,i<slots?0xFF96E4CC:0xFF415E72);
+            }
+            y += 3*step + 10;
+            y = drawSection(graphics,x,y,"screen.features.ui.keep");
         y = drawCheckRow(graphics, x, y, mouseX, mouseY, FeaturesConfig.keepItemsWhenSlotsShrink,
                 () -> FeaturesConfig.setKeepItemsWhenSlotsShrink(!FeaturesConfig.keepItemsWhenSlotsShrink),
                 FeaturesConfig.keepItemsWhenSlotsShrink
                         ? "screen." + Features.MODID + ".inventory_revamp.keep_items.on"
                         : "screen." + Features.MODID + ".inventory_revamp.keep_items.off");
 
-        y += 8;
-        y = drawSection(graphics, x, y, "screen." + Features.MODID + ".inventory_revamp.bonuses");
-        graphics.drawString(font,
-                Component.translatable("screen." + Features.MODID + ".inventory_revamp.bonuses.hint"),
-                x, y, 0x808088, false);
-        y += 12;
-
+        } else {
+        graphics.drawString(font,Component.translatable("screen.features.ui.bonus"),x,y,0xFFCFDFE8,false);
+        y += 24;
         int addY = y;
         graphics.fill(x, addY, x + 18, addY + 16, 0xFF101014);
         ItemStack picked = pickedBonus();
@@ -194,9 +222,10 @@ public class InventoryRevampSettingsScreen extends BaseSettingsScreen {
         if (slotsBox.visible) {
             slotsBox.render(graphics, mouseX, mouseY, partialTick);
         }
+        }
         graphics.disableScissor();
 
-        ScrollBar.draw(graphics, panelR, panelTop, panelBottom, scroll, maxScroll, ACCENT, v -> scroll = v);
+        ScrollBar.draw(graphics, panelR, contentTop - 3, panelBottom, scroll, maxScroll, ACCENT, v -> scroll = v);
 
         for (var child : children()) {
             if (child == itemBox || child == slotsBox) {
@@ -258,8 +287,17 @@ public class InventoryRevampSettingsScreen extends BaseSettingsScreen {
     }
 
     private int drawBonusRow(GuiGraphics g, int x, int y, int mx, int my, String id, int slots) {
-        String label = id + "  +" + slots;
-        g.drawString(font, label, x, y + 3, 0xC8C8D0, false);
+        if (y + ROW <= contentTop - 3 || y >= panelBottom - 2) return y + ROW;
+        ResourceLocation key = ResourceLocation.tryParse(id);
+        var item = key == null ? null : ForgeRegistries.ITEMS.getValue(key);
+        String label = id;
+        if (item != null) {
+            ItemStack stack = new ItemStack(item);
+            label = stack.getHoverName().getString();
+            g.renderItem(stack,x,y);
+        }
+        g.drawString(font,font.plainSubstrByWidth(label,panelR-x-108),x+21,y+3,0xFFCEE0ED,false);
+        g.drawString(font,"+"+slots,panelR-88,y+3,0xFF8EE6C4,false);
         int bx = panelR - 12 - 44;
         boolean hover = mx >= bx && mx < bx + 44 && my >= y && my < y + ROW - 2 && insidePanel(mx, my);
         g.fill(bx, y + 1, bx + 44, y + ROW - 3, hover ? 0xFF3A2020 : 0xFF1A1A22);
@@ -272,7 +310,7 @@ public class InventoryRevampSettingsScreen extends BaseSettingsScreen {
     }
 
     private int drawSection(GuiGraphics g, int x, int y, String key) {
-        return SectionHeader.draw(g, font, x, y, Component.translatable(key));
+        return SectionHeader.colored(g, font, x, y, Component.translatable(key),12,ACCENT);
     }
 
     private int drawCheckRow(GuiGraphics g, int x, int y, int mx, int my, boolean on,
@@ -290,7 +328,7 @@ public class InventoryRevampSettingsScreen extends BaseSettingsScreen {
     }
 
     private boolean insidePanel(double mx, double my) {
-        return mx >= panelL && mx < panelR && my >= panelTop && my < panelBottom;
+        return mx >= panelL && mx < panelR && my >= contentTop - 3 && my < panelBottom;
     }
 
     @Override
@@ -311,7 +349,7 @@ public class InventoryRevampSettingsScreen extends BaseSettingsScreen {
         if (maxScroll <= 0 || !insidePanel(mouseX, mouseY)) {
             return super.mouseScrolled(mouseX, mouseY, delta);
         }
-        scroll = Mth.clamp(scroll - (int) Math.signum(delta) * 16, 0, maxScroll);
+        wheelMotion.wheel(scroll, -delta * 16, maxScroll);
         syncBoxes();
         return true;
     }

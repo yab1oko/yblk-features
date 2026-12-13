@@ -53,7 +53,7 @@ public class FeaturesScreen extends Screen {
     /** Reference design: 1920×1080 at GUI scale 3 → 640×360. */
     private static final int REF_GUI_SCALE = 3;
     private static final int REF_WIDTH = 640;
-    private static final int COLUMNS = 3;
+    private static int columnsFor(int width) { return width >= 408 ? 3 : width >= 280 ? 2 : 1; }
     private static final int CARD_FILL = 0xFF16161C;
     private static final int SCROLL_TRACK = 0xFF2A2A32;
     private static final int SCROLL_THUMB = 0xFF9A9AA8;
@@ -64,13 +64,18 @@ public class FeaturesScreen extends Screen {
     /** At most one card is considered hovered — avoids sticky overlap cutoffs. */
     private FeatureCard hoveredCard;
     private int scroll;
+    private final yblk.features.client.ui.ScrollMotion motion = new yblk.features.client.ui.ScrollMotion();
+
+    private void snapScroll(int value) {
+        scroll = value;
+        motion.snap(value);
+    }
     private int maxScroll;
     private int cardsTop;
     private int cardsBottom;
     private int contentH;
     private boolean draggingScroll;
     private int scrollDragOffset;
-    private int cardHeight;
     private TextField searchBox;
     private String query = "";
     /** Null means every category. */
@@ -114,17 +119,19 @@ public class FeaturesScreen extends Screen {
         int toolGap = 4;
         int cluster = filterW + sortW + presetW + toolGap * 2;
         int toolX = width - layout.margin - cluster;
-        int chipCount = FeatureCategory.values().length + 2;
-        int chipGaps = 3 * (chipCount - 1);
-        int minChips = 18 * chipCount + chipGaps;
-        int searchCap = toolX - 8 - layout.margin - minChips;
-        int searchW = Math.min(layout.cardW, Math.round(width * 0.28f));
-        searchW = Math.max(48, Math.min(searchW, Math.max(48, searchCap)));
-        searchBox = new TextField(font, layout.margin, layout.barY, searchW, layout.barH,
+        int searchX = layout.margin + (width >= 408 ? layout.titleW + 8 : 0);
+        int searchW = toolX - searchX - 6;
+        searchHits.clear();
+        searchBox = new TextField(font, searchX, layout.barY, searchW, layout.barH,
                 Component.translatable("screen." + Features.MODID + ".search"));
         searchBox.setMaxLength(48);
         searchBox.setValue(query);
-        searchBox.setHint(Component.translatable("screen." + Features.MODID + ".search"));
+        String hint = Component.translatable("screen." + Features.MODID + ".search").getString();
+        int hintWidth = searchBox.getInnerWidth();
+        if (font.width(hint) > hintWidth) {
+            hint = font.plainSubstrByWidth(hint, hintWidth - font.width("…")).stripTrailing() + "…";
+        }
+        searchBox.setHint(Component.literal(hint));
         searchBox.setResponder(value -> {
             query = value == null ? "" : value;
             searchHits.clear();
@@ -154,27 +161,30 @@ public class FeaturesScreen extends Screen {
                     }
                 }, 0xFF9A9AA8, 0xFF2A2A32));
 
-        int chipsLeft = layout.margin + searchW + 4;
-        int chipsRight = toolX - 6;
+        // Measure the localized names and wrap the row before it can collide with search.
         FeatureCategory[] categories = FeatureCategory.values();
-        int chipSpace = Math.max(chipCount, chipsRight - chipsLeft - chipGaps);
-        int chipW = Math.max(1, chipSpace / chipCount);
-        int cx = chipsLeft;
-        addRenderableWidget(new MenuChip(cx, layout.barY, chipW, layout.barH,
-                Component.translatable("screen." + Features.MODID + ".category.all"),
-                () -> chip == null && !favoritesChip, () -> selectChip(null, false)));
-        cx += chipW + 3;
-        addRenderableWidget(new MenuChip(cx, layout.barY, chipW, layout.barH,
-                Component.translatable("screen." + Features.MODID + ".category.favorites"),
-                () -> favoritesChip, () -> selectChip(null, true)));
-        cx += chipW + 3;
-        for (FeatureCategory category : categories) {
-            addRenderableWidget(new MenuChip(cx, layout.barY, chipW, layout.barH,
-                    Component.translatable(category.langKey()),
-                    () -> chip == category, () -> selectChip(category, false)));
-            cx += chipW + 3;
+        int left = layout.margin, available = width - 2 * left;
+        int y = Math.max(layout.titleY + layout.titleH, layout.barY + layout.barH) + 3;
+        List<MenuChip> row = new ArrayList<>();
+        int used = 0;
+        for (int i = 0; i < categories.length + 2; i++) {
+            FeatureCategory category = i < 2 ? null : categories[i - 2];
+            boolean favorite = i == 1;
+            Component label = Component.translatable(category == null
+                    ? "screen.features.category." + (favorite ? "favorites" : "all") : category.langKey());
+            int need = font.width(label) + 6;
+            if (!row.isEmpty() && used + need > available * 1.17f) {
+                placeRow(row, left, available - used + 3);
+                row.clear();
+                used = 0;
+                y += layout.barH + 3;
+            }
+            row.add(new MenuChip(0, y, need, layout.barH, label,
+                    () -> chip == category && favoritesChip == favorite, () -> selectChip(category, favorite)));
+            used += need + 3;
         }
-
+        placeRow(row, left, available - used + 3);
+        cardsTop = y + layout.barH + 5;
         int btnW = layout.btnW;
         int btnH = layout.btnH;
         int btnY = height - layout.bottomPad - btnH;
@@ -186,10 +196,27 @@ public class FeaturesScreen extends Screen {
         layoutContent();
     }
 
+    private void placeRow(List<MenuChip> row, int x, int extra) {
+        for (int i = 0; i < row.size(); i++) {
+            MenuChip button = row.get(i);
+            int pad = extra / (row.size() - i);
+            if (extra < 0 && i < row.size()-1) {
+                int remaining = 0;
+                for (int j=i;j<row.size();j++) remaining += row.get(j).getWidth();
+                pad = Math.round(extra * button.getWidth() / (float)remaining);
+            }
+            extra -= pad;
+            button.setX(x);
+            button.setWidth(button.getWidth() + pad);
+            addRenderableWidget(button);
+            x += button.getWidth() + 3;
+        }
+    }
+
     private void selectChip(FeatureCategory category, boolean favorites) {
         chip = category;
         favoritesChip = favorites;
-        scroll = 0;
+        snapScroll(0);
         slide = 0f;
         keyboardIndex = -1;
         layoutContent();
@@ -215,9 +242,8 @@ public class FeaturesScreen extends Screen {
         }
         cards.clear();
         sections.clear();
-        measureCardHeight(visibleFeatures());
 
-        int rowW = COLUMNS * layout.cardW + (COLUMNS - 1) * layout.gap;
+        int rowW = columnsFor(width) * layout.cardW + (columnsFor(width) - 1) * layout.gap;
         int x0 = (width - rowW) / 2;
         int y = cardsTop;
         List<Feature> visible = visibleFeatures();
@@ -259,7 +285,7 @@ public class FeaturesScreen extends Screen {
 
         contentH = Math.max(0, y - cardsTop);
         maxScroll = Math.max(0, contentH - Math.max(1, cardsBottom - cardsTop));
-        scroll = Mth.clamp(scroll, 0, maxScroll);
+        snapScroll(Mth.clamp(scroll, 0, maxScroll));
         syncCards();
     }
 
@@ -302,34 +328,37 @@ public class FeaturesScreen extends Screen {
         return out;
     }
 
-    private void measureCardHeight(List<Feature> features) {
-        cardHeight = 0;
-        boolean anySettings = false;
+    private List<FormattedCharSequence> cardTitle(Feature feature) {
+        int space = layout.cardW - layout.pad * 2 - layout.icon - Math.max(4,layout.pad/2) - 1;
+        return font.split(feature.getTitle(), Math.max(40,space));
+    }
+
+    private int measureCardHeight(List<Feature> features) {
+        int cardHeight = 0;
+
         int descWidth = Math.max(20, layout.cardW - layout.pad * 2);
         for (Feature feature : features) {
             feature.getAccentColor();
             int lines = font.split(feature.getDescription(), descWidth).size();
-            int height = layout.headerH + lines * layout.lineH + layout.pad + 10;
+            int height = layout.headerH + (cardTitle(feature).size()-1)*10 + lines * layout.lineH + layout.pad + 13;
             cardHeight = Math.max(cardHeight, height);
-            if (feature.hasSettings()) {
-                anySettings = true;
-            }
         }
-        if (anySettings) {
-            cardHeight += layout.settingsH + layout.pad;
-        }
-        cardHeight = Math.max(cardHeight, layout.minCardH);
+        // Every card reserves a footer, including modules without a settings button.
+        cardHeight += layout.settingsH + layout.pad;
+        return Math.max(cardHeight, layout.minCardH);
     }
 
     private int placeCards(List<Feature> features, int startX, int startY, int rowW, String section) {
         int x = startX;
         int y = startY;
         int lastBottom = startY;
+        int cardHeight = 0;
         int descWidth = Math.max(20, layout.cardW - layout.pad * 2);
         for (int i = 0; i < features.size(); i++) {
-            if (i > 0 && i % COLUMNS == 0) {
+            if (i % columnsFor(width) == 0) {
                 x = startX;
-                y += cardHeight + layout.gap;
+                if (i > 0) y += cardHeight + layout.gap;
+                cardHeight = measureCardHeight(features.subList(i, Math.min(i+columnsFor(width),features.size())));
             }
             Feature feature = features.get(i);
             FeatureCard card = new FeatureCard(x, y, layout.cardW, cardHeight, feature,
@@ -348,7 +377,7 @@ public class FeaturesScreen extends Screen {
         for (FeatureCard card : cards) {
             card.setY(card.baseY - scroll + slidePx);
             boolean inView = card.getY() + card.getHeight() > cardsTop && card.getY() < cardsBottom;
-            card.visible = inView || maxScroll > 0;
+            card.visible = inView;
             card.active = inView;
         }
     }
@@ -393,7 +422,7 @@ public class FeaturesScreen extends Screen {
         int th = thumbH();
         int travel = Math.max(1, trackH - th);
         float t = (float) ((mouseY - cardsTop - scrollDragOffset) / travel);
-        scroll = Mth.clamp(Math.round(t * maxScroll), 0, maxScroll);
+        snapScroll(Mth.clamp(Math.round(t * maxScroll), 0, maxScroll));
         syncCards();
     }
 
@@ -404,21 +433,23 @@ public class FeaturesScreen extends Screen {
         lastAnimMillis = now;
         animDt = Mth.clamp(animDt, 0.001f, 0.05f);
         maxScroll = Math.max(0, contentH - Math.max(1, cardsBottom - cardsTop));
-        scroll = Mth.clamp(scroll, 0, maxScroll);
-        slide = slide + (1f - slide) * 0.35f;
+        scroll = motion.update(scroll, maxScroll);
+        slide += (1f - slide) * (float) -Math.expm1(-18.0 * animDt);
         syncCards();
         hoveredCard = pickHoveredCard(mouseX, mouseY);
 
         graphics.fill(0, 0, width, height, 0xF008080C);
         RenderSystem.setShader(GameRenderer::getPositionTexShader);
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-        int titleX = (width - layout.titleW) / 2;
+        int titleX = width >= 408 ? layout.margin : (width - layout.titleW) / 2;
         graphics.blit(TITLE_TEX, titleX, layout.titleY, layout.titleW, layout.titleH,
                 0f, 0f, TITLE_TEX_W, TITLE_TEX_H, TITLE_TEX_W, TITLE_TEX_H);
 
-        // Leave headroom so hover scale/sway on the top row isn't clipped.
-        int scissorTop = Math.max(0, cardsTop - layout.hoverPad);
-        graphics.enableScissor(0, scissorTop, width, cardsBottom);
+        graphics.enableScissor(0, cardsTop, width, cardsBottom);
+        graphics.pose().pushPose();
+        // Keep fractional movement until rasterization, even at high GUI scales.
+        double shift = (1.0 - slide) * 8.0;
+        graphics.pose().translate(0, motion.offset() + shift - Math.round(shift), 0);
         for (SectionMark section : sections) {
             int divY = section.y - scroll + Math.round((1f - slide) * 8f);
             if (divY + section.h <= cardsTop || divY >= cardsBottom) {
@@ -446,6 +477,7 @@ public class FeaturesScreen extends Screen {
                 card.render(graphics, mouseX, mouseY, partialTick);
             }
         }
+        graphics.pose().popPose();
         graphics.disableScissor();
 
         if (maxScroll > 0) {
@@ -646,8 +678,7 @@ public class FeaturesScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (maxScroll > 0 && mouseY >= cardsTop && mouseY < cardsBottom) {
-            scroll = Mth.clamp(scroll - (int) Math.signum(delta) * 28, 0, maxScroll);
-            syncCards();
+            motion.wheel(scroll, -delta * 32, maxScroll);
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, delta);
@@ -658,7 +689,10 @@ public class FeaturesScreen extends Screen {
             return;
         }
         SettingFocus.arm(settingKey);
-        minecraft.setScreen(FeatureSettingsScreens.open(feature, this));
+        Screen settings = FeatureSettingsScreens.open(feature, this);
+        if (settings instanceof yblk.features.client.ui.BaseSettingsScreen screen && settingKey != null)
+            screen.initialPage(SettingFocus.pageFor(settingKey));
+        minecraft.setScreen(settings);
     }
 
     private Feature featureById(String id) {
@@ -774,7 +808,7 @@ public class FeaturesScreen extends Screen {
         boolean typing = searchBox != null && searchBox.isFocused();
         if (!typing && !cards.isEmpty() && (keyCode == GLFW.GLFW_KEY_RIGHT || keyCode == GLFW.GLFW_KEY_LEFT
                 || keyCode == GLFW.GLFW_KEY_DOWN || keyCode == GLFW.GLFW_KEY_UP)) {
-            int columns = COLUMNS;
+            int columns = columnsFor(width);
             int next = keyboardIndex < 0 ? 0 : keyboardIndex;
             next = switch (keyCode) {
                 case GLFW.GLFW_KEY_LEFT -> Math.max(0, next - 1);
@@ -785,9 +819,9 @@ public class FeaturesScreen extends Screen {
             keyboardIndex = next;
             FeatureCard card = cards.get(next);
             if (card.baseY - scroll < cardsTop) {
-                scroll = Math.max(0, card.baseY - cardsTop);
+                snapScroll(Math.max(0, card.baseY - cardsTop));
             } else if (card.baseY + card.getHeight() - scroll > cardsBottom) {
-                scroll = Math.min(maxScroll, card.baseY + card.getHeight() - cardsBottom);
+                snapScroll(Math.min(maxScroll, card.baseY + card.getHeight() - cardsBottom));
             }
             syncCards();
             return true;
@@ -833,9 +867,8 @@ public class FeaturesScreen extends Screen {
             if (on) {
                 graphics.fill(getX(), getY() + height - 2, getX() + width, getY() + height, 0xFF9A9AA8);
             }
-            String text = truncateToWidth(getMessage().getString(), Math.max(4, width - 4));
-            graphics.drawCenteredString(font, text, getX() + width / 2, getY() + (height - 8) / 2,
-                    on ? 0xF0F0F0 : 0x9A9AA8);
+            yblk.features.client.ui.UiFrames.centered(graphics,font,getMessage(),getX(),getY(),width,height,
+                    on ? 0xFFF6F6F6 : 0xFFBDBDC8);
         }
 
         @Override
@@ -870,7 +903,6 @@ public class FeaturesScreen extends Screen {
         final int toggleH;
         final int settingsH;
         final int minCardH;
-        final int hoverPad;
         final int bottomPad;
         final int bottomReserve;
         final int btnW;
@@ -880,7 +912,7 @@ public class FeaturesScreen extends Screen {
 
         private Layout(float ui, int margin, int gap, int cardW, int pad, int icon,
                        int titleW, int titleH, int titleY, int cardsY, int headerH, int lineH,
-                       int toggleW, int toggleH, int settingsH, int minCardH, int hoverPad,
+                       int toggleW, int toggleH, int settingsH, int minCardH,
                        int bottomPad, int bottomReserve, int btnW, int btnH, int barY, int barH) {
             this.ui = ui;
             this.margin = margin;
@@ -898,8 +930,7 @@ public class FeaturesScreen extends Screen {
             this.toggleH = toggleH;
             this.settingsH = settingsH;
             this.minCardH = minCardH;
-            this.hoverPad = hoverPad;
-            this.bottomPad = bottomPad;
+                this.bottomPad = bottomPad;
             this.bottomReserve = bottomReserve;
             this.btnW = btnW;
             this.btnH = btnH;
@@ -917,10 +948,11 @@ public class FeaturesScreen extends Screen {
          */
         static Layout compute(int screenW, int screenH, double guiScale) {
             float scaleBias = Mth.clamp((float) (REF_GUI_SCALE / Math.max(1.0, guiScale)), 0.75f, 1.25f);
-            int margin = Math.max(8, Math.round(screenW * 0.035f * scaleBias));
-            int gap = Math.max(4, Math.round(screenW * 0.015f * scaleBias));
+            int margin = Math.max(8, Math.round(screenW * 0.022f * scaleBias));
+            int gap = Math.max(4, Math.round(screenW * 0.010f * scaleBias));
             int usable = Math.max(120, screenW - margin * 2);
-            int cardW = Math.max(90, (usable - gap * (COLUMNS - 1)) / COLUMNS);
+            int cols = columnsFor(screenW);
+            int cardW = (usable - gap * (cols - 1)) / cols;
             float ui = Mth.clamp(cardW / 230f, 0.48f, 1.05f) * 0.82f;
 
             int pad = Math.max(5, Math.round(8 * ui));
@@ -928,37 +960,32 @@ public class FeaturesScreen extends Screen {
             int titleW = Math.max(120, Math.min(usable - 8, Math.round(260 * ui)));
             int titleH = Math.max(24, Math.round(titleW * (float) TITLE_TEX_H / TITLE_TEX_W));
             int titleY = Math.max(4, Math.round(6 * ui));
-            int hoverPad = Math.max(10, Math.round(14 * ui));
             int barH = Math.max(16, Math.round(18 * ui));
-            int barY = titleY + titleH + Math.max(2, Math.round(3 * ui));
+            int barY = screenW >= 408 ? titleY + (titleH - barH) / 2 : titleY + titleH + 3;
             int cardsY = barY + barH + Math.max(4, Math.round(6 * ui));
             int headerH = pad + icon + Math.max(3, Math.round(6 * ui));
-            int lineH = Math.max(8, Math.round(10 * ui));
+            int lineH = cardW < 180 ? 9 : 10;
             int toggleW = Mth.clamp(Math.round(34 * ui), 22, Math.min(36, cardW / 4)) & ~1;
             int toggleH = Math.max(12, Math.round(14 * ui)) & ~1;
-            int settingsH = Math.max(12, Math.round(15 * ui));
+            int settingsH = Math.max(14, Math.round(16 * ui));
             int minCardH = headerH + lineH * 2 + pad;
             int bottomPad = Math.max(5, Math.round(6 * ui));
             int btnH = Math.max(14, Math.round(17 * ui));
             int btnW = Math.max(64, Math.round(88 * ui));
             int bottomReserve = btnH + bottomPad * 2 + Math.max(3, Math.round(4 * ui));
             return new Layout(ui, margin, gap, cardW, pad, icon, titleW, titleH, titleY, cardsY,
-                    headerH, lineH, toggleW, toggleH, settingsH, minCardH, hoverPad,
+                    headerH, lineH, toggleW, toggleH, settingsH, minCardH,
                     bottomPad, bottomReserve, btnW, btnH, barY, barH);
         }
     }
 
     private class FeatureCard extends AbstractWidget {
-        private static final float HOVER_SCALE = 0.08f;
-        private static final float HOVER_SPEED_IN = 3.2f;
-        private static final float HOVER_SPEED_OUT = 2.1f;
-        private static final float SWAY_DEG = 0.16f;
         private static final float TOGGLE_MS = 260f;
         private static final float GEAR_DEG_PER_SEC = 18f;
 
         private final Feature feature;
         private String section = "";
-        private final List<FormattedCharSequence> descriptionLines;
+        private final List<FormattedCharSequence> titleLines, descriptionLines;
         private final Layout L;
         private final int baseY;
         private final float swayPhase;
@@ -975,6 +1002,7 @@ public class FeaturesScreen extends Screen {
             super(x, y, w, h, feature.getTitle());
             this.feature = feature;
             this.descriptionLines = descriptionLines;
+            this.titleLines = cardTitle(feature);
             this.L = layout;
             this.baseY = y;
             this.swayPhase = (feature.getId().hashCode() * 0.6180339f) % ((float) Math.PI * 2f);
@@ -1010,7 +1038,7 @@ public class FeaturesScreen extends Screen {
         }
 
         private int toggleY() {
-            return getY() + L.pad + Math.max(0, (L.icon - L.toggleH) / 2);
+            return settingsY() + (L.settingsH - L.toggleH) / 2;
         }
 
         private int settingsX() {
@@ -1022,16 +1050,12 @@ public class FeaturesScreen extends Screen {
         }
 
         private int settingsW() {
-            return width - L.pad * 2;
+            return starX(Math.max(12,L.icon/2)) - settingsX() - 3;
         }
 
         private float hoverEase() {
             float t = Mth.clamp(hoverAnim, 0f, 1f);
             return t * t * t * (t * (t * 6f - 15f) + 10f);
-        }
-
-        private float currentScale() {
-            return 1f + hoverEase() * HOVER_SCALE;
         }
 
         private float cardCx() {
@@ -1045,18 +1069,6 @@ public class FeaturesScreen extends Screen {
         private boolean containsBase(double mouseX, double mouseY) {
             return mouseX >= getX() && mouseX < getX() + width
                     && mouseY >= getY() && mouseY < getY() + height;
-        }
-
-        private double localX(double mouseX) {
-            float s = currentScale();
-            float cx = cardCx();
-            return cx + (mouseX - cx) / s;
-        }
-
-        private double localY(double mouseY) {
-            float s = currentScale();
-            float cy = cardCy();
-            return cy + (mouseY - cy) / s;
         }
 
         @Override
@@ -1079,34 +1091,15 @@ public class FeaturesScreen extends Screen {
         protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
             boolean wantHover = FeaturesScreen.this.hoveredCard == this;
             float target = wantHover ? 1f : 0f;
-            float dt = minecraft != null ? Math.max(0.001f, minecraft.getDeltaFrameTime()) : 0.05f;
-            float speed = target > hoverAnim ? HOVER_SPEED_IN : HOVER_SPEED_OUT;
-            float k = 1f - (float) Math.exp(-speed * dt);
+            float k = (float) -Math.expm1(-14.0 * animDt);
             hoverAnim = Mth.lerp(k, hoverAnim, target);
 
             stepToggle();
 
             float ease = hoverEase();
-            float scale = 1f + ease * HOVER_SCALE;
-            float cx = cardCx();
-            float cy = cardCy();
-            // Chaotic multi-frequency sway — unique phase per feature, not a metronome rock.
-            float t = Util.getMillis() * 0.001f;
-            float p = swayPhase;
-            float sway = (
-                    Mth.sin(t * 1.1f + p) * 0.62f
-                            + Mth.sin(t * 1.7f + p * 1.3f) * 0.38f
-            ) * SWAY_DEG * ease;
-            float bobX = Mth.sin(t * 1.3f + p) * 0.35f * ease;
-            float bobY = Mth.sin(t * 1.05f + p * 0.8f) * 0.22f * ease;
-
+            float t = (Util.getMillis() % 125664L) * 0.001f;
             var pose = graphics.pose();
             pose.pushPose();
-            pose.translate(cx + bobX, cy + bobY, ease * 8f);
-            pose.mulPose(Axis.ZP.rotationDegrees(sway));
-            pose.scale(scale, scale, 1f);
-            pose.translate(-cx, -cy, 0f);
-
             int baseAccent = feature.getAccentColor();
             float pulse = 0.5f + 0.5f * Mth.sin(Util.getMillis() * 0.0028f);
             float glow = ease * (0.16f + 0.18f * pulse);
@@ -1123,8 +1116,8 @@ public class FeaturesScreen extends Screen {
             ResourceLocation icon = feature.getIcon();
             RenderSystem.setShader(GameRenderer::getPositionTexShader);
             RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-            float iconTilt = Mth.sin(t * 0.85f + swayPhase) * 2.6f;
-            float iconScale = 1f + 0.035f * (0.5f + 0.5f * Mth.sin(t * 1.5f + swayPhase)) + ease * 0.07f;
+            float iconTilt = Mth.sin(t * 0.85f + swayPhase) * 2.6f * ease;
+            float iconScale = 1f + ease * 0.07f;
             int ix = getX() + L.pad;
             int iy = getY() + L.pad;
             pose.pushPose();
@@ -1138,11 +1131,12 @@ public class FeaturesScreen extends Screen {
             int titleX = getX() + L.pad + L.icon + Math.max(4, L.pad / 2);
             int titleY = getY() + L.pad + Math.max(0, (L.icon - 8) / 2);
             int star = Math.max(12, L.icon / 2);
-            int titleMaxW = Math.max(8, starX(star) - titleX - 4);
-            graphics.drawString(font, truncateToWidth(feature.getTitle().getString(), titleMaxW), titleX, titleY, 0xF0F0F0, false);
-
-            int dy = getY() + L.headerH;
-            int badgeY = feature.hasSettings() ? settingsY() - 12 : getY() + height - L.pad - 10;
+            for (FormattedCharSequence line : titleLines) {
+                graphics.drawString(font, line, titleX, titleY, 0xFFF6F4FF, false);
+                titleY += 10;
+            }
+            int dy = getY() + L.headerH + (titleLines.size()-1)*10;
+            int badgeY = settingsY() - 11;
             int maxY = badgeY - 2;
             for (FormattedCharSequence line : descriptionLines) {
                 if (dy + L.lineH > maxY) {
@@ -1157,8 +1151,8 @@ public class FeaturesScreen extends Screen {
             drawToggle(graphics, toggleX(), toggleY(), editable);
             drawBadges(graphics, badgeY);
 
-            double lmx = localX(mouseX);
-            double lmy = localY(mouseY);
+            double lmx = mouseX;
+            double lmy = mouseY;
 
             if (feature.hasSettings()) {
                 int sx = settingsX();
@@ -1170,9 +1164,9 @@ public class FeaturesScreen extends Screen {
                 }
                 graphics.fill(sx, sy, sx + sw, sy + L.settingsH, hover ? 0xFF2A3A38 : 0xFF1E1E26);
                 drawGear(graphics, sx + 3, sy + (L.settingsH - GEAR_H) / 2f, gearAngle);
-                graphics.drawCenteredString(font,
+                yblk.features.client.ui.UiFrames.centered(graphics, font,
                         Component.translatable("screen." + Features.MODID + ".feature_settings"),
-                        sx + sw / 2 + 4, sy + Math.max(2, (L.settingsH - 8) / 2),
+                        sx + GEAR_W + 4, sy, sw - GEAR_W - 4, L.settingsH,
                         editable ? (hover ? 0xF0F0F0 : 0xB0B0BC) : 0x606068);
             }
             if (!feature.isEnabled()) {
@@ -1234,26 +1228,19 @@ public class FeaturesScreen extends Screen {
         }
 
         private void drawBadges(GuiGraphics graphics, int y) {
-            int x = getX() + L.pad;
-            if (feature.requiresOperator()) {
-                x = badge(graphics, x, y, "\u2694", "screen." + Features.MODID + ".badge.admin", 0xFFC96060);
-            }
-            if (feature.category() == FeatureCategory.SERVER) {
-                x = badge(graphics, x, y, "\u2601", "screen." + Features.MODID + ".badge.server", 0xFF4A9EBF);
-            }
-            if (feature.optionalByDefault()) {
-                badge(graphics, x, y, "\u2666", "screen." + Features.MODID + ".badge.optional", 0xFF8A8A96);
-            }
+            var labels = Component.empty();
+            if (feature.requiresOperator()) addBadge(labels,"⚔","admin",0xED8383);
+            if (feature.category() == FeatureCategory.SERVER) addBadge(labels,"☁","server",0x66BFDD);
+            if (feature.optionalByDefault()) addBadge(labels,"♦","optional",0xADADBA);
+            if (labels.getSiblings().isEmpty()) return;
+            int w = Math.min(width - 2*L.pad,font.width(labels)+5);
+            yblk.features.client.ui.UiFrames.centered(graphics,font,labels,getX()+L.pad,y,w,8,0xFFFFFFFF);
         }
 
-        private int badge(GuiGraphics graphics, int x, int y, String icon, String key, int color) {
-            String text = icon + " " + Component.translatable(key).getString();
-            int w = font.width(text) + 4;
-            if (x + w > getX() + width - L.pad) {
-                return x;
-            }
-            graphics.drawString(font, text, x + 2, y, color, false);
-            return x + w + 10;
+        private void addBadge(net.minecraft.network.chat.MutableComponent labels,String icon,String key,int color) {
+            if (!labels.getSiblings().isEmpty()) labels.append("  ");
+            labels.append(Component.literal(icon+" ").append(Component.translatable("screen.features.badge."+key))
+                    .withStyle(style -> style.withColor(color)));
         }
 
         private void drawToggle(GuiGraphics graphics, int tx, int ty, boolean editable) {
@@ -1266,8 +1253,8 @@ public class FeaturesScreen extends Screen {
             if (mouseY < FeaturesScreen.this.cardsTop || mouseY >= FeaturesScreen.this.cardsBottom) {
                 return;
             }
-            double lmx = localX(mouseX);
-            double lmy = localY(mouseY);
+            double lmx = mouseX;
+            double lmy = mouseY;
 
             int star = Math.max(12, L.icon / 2);
             int sxStar = starX(star);
@@ -1320,21 +1307,8 @@ public class FeaturesScreen extends Screen {
     static void drawGradientBorder(GuiGraphics graphics, int x, int y, int w, int h,
                                    int topRgb, int bottomRgb, float shimmer) {
         shimmer = Mth.clamp(shimmer, 0f, 1f);
-        float travel = shimmer > 0.001f
-                ? (Util.getMillis() % 1600L) / 1600f
-                : 0f;
-        for (int i = 0; i < h; i++) {
-            float t = h <= 1 ? 0f : i / (float) (h - 1);
-            int color = lerpColor(topRgb, bottomRgb, t);
-            if (shimmer > 0.001f) {
-                float band = 1f - Mth.clamp(Math.abs(t - travel) * 3.2f, 0f, 1f);
-                band = band * band * shimmer;
-                color = lerpColor(color, brighten(color, 0.55f), band);
-            }
-            color |= 0xFF000000;
-            graphics.fill(x, y + i, x + 1, y + i + 1, color);
-            graphics.fill(x + w - 1, y + i, x + w, y + i + 1, color);
-        }
+        graphics.fillGradient(x, y, x + 1, y + h, topRgb | 0xFF000000, bottomRgb | 0xFF000000);
+        graphics.fillGradient(x + w - 1, y, x + w, y + h, topRgb | 0xFF000000, bottomRgb | 0xFF000000);
         int top = topRgb | 0xFF000000;
         int bot = bottomRgb | 0xFF000000;
         if (shimmer > 0.001f) {

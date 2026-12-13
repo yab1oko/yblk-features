@@ -32,7 +32,10 @@ public class Features {
 
     public Features() {
         IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
-        FeatureRegistry.bootstrap();
+        // The menu descriptors reference LocalPlayer and must stay on the physical client.
+        if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) {
+            FeatureRegistry.bootstrap();
+        }
         ItemRemoverLoot.MODIFIERS.register(modBus);
         modBus.addListener(ItemRemoverEvents::onBuildCreativeTab);
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, FeaturesConfig.SPEC);

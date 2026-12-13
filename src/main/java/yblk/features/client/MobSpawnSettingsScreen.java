@@ -30,7 +30,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class MobSpawnSettingsScreen extends BaseSettingsScreen {
-        private static final int PANEL = 0xFF16161C;
+        private static final int PANEL = yblk.features.client.ui.UiFrames.tint(0xFF121218, MobSpawnSettingsScreen.ACCENT, 8);
     private static final int ACCENT = 0xFF4EC9B0;
     private static final int ROW_H = 22;
     private static final int LIST_PAD = 4;
@@ -66,7 +66,7 @@ public class MobSpawnSettingsScreen extends BaseSettingsScreen {
         int contentTop = 36;
         int contentBottom = height - 36;
         listLeft = 16;
-        listTop = contentTop + 52;
+        listTop = contentTop + 68;
         listWidth = Math.min(260, width / 2 - 20);
         listHeight = contentBottom - listTop;
         previewLeft = listLeft + listWidth + 16;
@@ -78,20 +78,12 @@ public class MobSpawnSettingsScreen extends BaseSettingsScreen {
         int tabY = contentTop;
         MobTab[] tabs = MobTab.values();
         int tabGap = 4;
-        int[] ideal = {40, 88, 78, 88};
-        int idealSum = 0;
-        for (int w : ideal) {
-            idealSum += w;
-        }
-        int tabsBudget = Math.max(80, listWidth - tabGap * (tabs.length - 1));
-        int used = 0;
         for (int i = 0; i < tabs.length; i++) {
-            int tw = i == tabs.length - 1
-                    ? Math.max(28, tabsBudget - used)
-                    : Math.max(28, Math.round(ideal[i] * (tabsBudget / (float) idealSum)));
-            used += tw;
+            int tw = (listWidth-tabGap)/2;
+            tabX = listLeft+(i%2)*(tw+tabGap);
+            tabY = contentTop+(i/2)*21;
             MobTab tabValue = tabs[i];
-            addRenderableWidget(new ChoiceButton(font, tabX, tabY, tw, 20,
+            addRenderableWidget(new ChoiceButton(font, tabX, tabY, tw, 19,
                     Component.translatable(tabValue.langKey()),
                     () -> tab == tabValue,
                     () -> {
@@ -101,10 +93,9 @@ public class MobSpawnSettingsScreen extends BaseSettingsScreen {
                         refreshEntries();
                     },
                     ACCENT, 0xFF2A4A44));
-            tabX += tw + tabGap;
         }
 
-        searchBox = new TextField(font, listLeft, contentTop + 26, listWidth, 18,
+        searchBox = new TextField(font, listLeft, contentTop + 43, listWidth, 18,
                 Component.translatable("screen." + Features.MODID + ".mob_spawn.search"));
         searchBox.setMaxLength(64);
         searchBox.setValue(searchQuery);

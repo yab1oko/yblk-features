@@ -20,7 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class F3HideSettingsScreen extends BaseSettingsScreen {
-    private static final int PANEL = 0xFF16161C;
+    private static final int PANEL = yblk.features.client.ui.UiFrames.tint(0xFF121218, F3HideSettingsScreen.ACCENT, 8);
     private static final int PREVIEW_BG = 0xE0101014;
     private static final int ACCENT = 0xFF50A0E0;
     private static final int CHECK = 9;
@@ -32,6 +32,7 @@ public class F3HideSettingsScreen extends BaseSettingsScreen {
     private static final int PREVIEW_LINE = 9;
 
     private final List<Hit> hits = new ArrayList<>();
+    private final yblk.features.client.ui.ScrollMotion wheelMotion = new yblk.features.client.ui.ScrollMotion();
     private int scroll;
     private int maxScroll;
     private int settingsL;
@@ -58,7 +59,7 @@ public class F3HideSettingsScreen extends BaseSettingsScreen {
         int bottomPad = 6;
         int sidePad = 8;
         int usable = width - sidePad * 2;
-        int settingsW = Math.min(SETTINGS_W, Math.max(160, usable * 2 / 5));
+        int settingsW = Math.min(SETTINGS_W, Math.max(196, usable * 2 / 5));
         settingsR = width - sidePad;
         settingsL = settingsR - settingsW;
         previewL = sidePad;
@@ -106,6 +107,7 @@ public class F3HideSettingsScreen extends BaseSettingsScreen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        scroll = wheelMotion.update(scroll, maxScroll);
         hits.clear();
         contentH = measureContentHeight();
         maxScroll = Math.max(0, contentH - Math.max(1, panelBottom - contentTop - 4));
@@ -336,7 +338,7 @@ public class F3HideSettingsScreen extends BaseSettingsScreen {
             g.fill(x, y + h - 2, x + w, y + h, ACCENT);
         }
         int color = canEdit ? (hover ? 0xF0F0F0 : 0xC0C0C8) : 0x606068;
-        g.drawCenteredString(font, Component.translatable(labelKey), x + w / 2, y + (h - 8) / 2, color);
+        yblk.features.client.ui.UiFrames.centered(g,font,Component.translatable(labelKey),x,y,w,h,color);
         tipKey(x, y, w, h, labelKey);
         if (canEdit) {
             hits.add(new Hit(x, y, w, h, action));
@@ -390,7 +392,7 @@ public class F3HideSettingsScreen extends BaseSettingsScreen {
     }
 
     private int drawSection(GuiGraphics g, int x, int y, String key) {
-        return SectionHeader.draw(g, font, x, y, Component.translatable(key));
+        return SectionHeader.colored(g, font, x, y, Component.translatable(key),12,ACCENT);
     }
 
     private int drawCheckRow(GuiGraphics g, int x, int y, int mx, int my, boolean on,
@@ -439,7 +441,7 @@ public class F3HideSettingsScreen extends BaseSettingsScreen {
         if (maxScroll <= 0 || !insideSettings(mouseX, mouseY)) {
             return super.mouseScrolled(mouseX, mouseY, delta);
         }
-        scroll = Mth.clamp(scroll - (int) Math.signum(delta) * 16, 0, maxScroll);
+        wheelMotion.wheel(scroll, -delta * 16, maxScroll);
         return true;
     }
 

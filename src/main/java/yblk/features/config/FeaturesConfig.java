@@ -2266,6 +2266,18 @@ public final class FeaturesConfig {
 
     /** Copy the live spec into the fields the rest of the mod reads. */
     public static void reloadFromSpec() {
+        reloadFromSpec(!remoteSession);
+    }
+
+    private static volatile boolean remoteSession;
+
+    public static void setRemoteSession(boolean remote) {
+        boolean restore = remoteSession && !remote;
+        remoteSession = remote;
+        if (restore) reloadFromSpec(true);
+    }
+
+    private static void reloadFromSpec(boolean includeServerSettings) {
         inventoryRevampEnabled = INVENTORY_REVAMP.get();
         mobSpawnBlockEnabled = MOB_SPAWN_BLOCK.get();
         mobSpawnBlockAllSources = MOB_SPAWN_BLOCK_ALL.get();
@@ -2352,6 +2364,8 @@ public final class FeaturesConfig {
         trueNightFogMin = TRUE_NIGHT_FOG_MIN.get().floatValue();
         trueNightFogMax = TRUE_NIGHT_FOG_MAX.get().floatValue();
         trueNightAdminLocked = TRUE_NIGHT_ADMIN_LOCK.get();
+        // From here on, settings come from login/sync packets on remote clients.
+        if (!includeServerSettings) return;
         localChatEnabled = LOCAL_CHAT.get();
         localChatRange = LOCAL_CHAT_RANGE.get();
         localChatAdminBypass = LOCAL_CHAT_ADMIN_BYPASS.get();

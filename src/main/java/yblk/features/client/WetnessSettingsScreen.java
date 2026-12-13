@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 public class WetnessSettingsScreen extends BaseSettingsScreen {
-    private static final int PANEL = 0xFF16161C;
+    private static final int PANEL = yblk.features.client.ui.UiFrames.tint(0xFF121218, WetnessSettingsScreen.ACCENT, 8);
     private static final int ACCENT = 0xFF4A9EBF;
     private static final int ROW = 16;
     private static final int PANEL_W = 360;
@@ -33,6 +33,7 @@ public class WetnessSettingsScreen extends BaseSettingsScreen {
     private int panelR;
     private int panelTop;
     private int panelBottom;
+    private final yblk.features.client.ui.ScrollMotion wheelMotion = new yblk.features.client.ui.ScrollMotion();
     private int scroll;
     private int maxScroll;
     private int contentH;
@@ -52,6 +53,7 @@ public class WetnessSettingsScreen extends BaseSettingsScreen {
         panelL = (width - Math.min(PANEL_W, width - 16)) / 2;
         panelR = width - panelL;
         panelTop = 22;
+        pages(panelL+8,panelR-6,panelTop+5,"weather heat effects");
         panelBottom = height - bottomPad - btnH - 6;
 
         addRateBox(FeaturesConfig.wetnessRainRate, v -> {
@@ -91,14 +93,20 @@ public class WetnessSettingsScreen extends BaseSettingsScreen {
             addRenderableWidget(box);
         }
 
-        contentH = 14 + 12 + boxes.size() * ROW + 24;
-        maxScroll = Math.max(0, contentH - Math.max(1, panelBottom - panelTop - 16));
+        contentH = 32 + (canEdit ? 0 : 16) + 4 * ROW;
+        maxScroll = Math.max(0, contentH - Math.max(1, panelBottom - panelTop - 34));
         scroll = Mth.clamp(scroll, 0, maxScroll);
 
         addRenderableWidget(darkButton(width / 2 - 96, height - bottomPad - btnH, 90, btnH,
                 Component.translatable("screen." + Features.MODID + ".reset_section"), this::resetSection));
         addRenderableWidget(darkButton(width / 2 + 6, height - bottomPad - btnH, 90, btnH,
                 Component.translatable("gui.done"), this::onClose));
+    }
+
+    @Override
+    protected void pageChanged() {
+        wheelMotion.snap(0);
+        scroll = 0;
     }
 
     private void addRateBox(float value, Consumer<Float> setter) {
@@ -152,6 +160,7 @@ public class WetnessSettingsScreen extends BaseSettingsScreen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        scroll = wheelMotion.update(scroll, maxScroll);
         this.renderBackground(graphics);
         graphics.drawCenteredString(font, title, width / 2, 6, 0xF0F0F0);
 
@@ -159,10 +168,10 @@ public class WetnessSettingsScreen extends BaseSettingsScreen {
         FeaturesScreen.drawGradientBorder(graphics, panelL, panelTop, panelR - panelL,
                 panelBottom - panelTop, ACCENT, 0xFF0A0A0E);
 
-        graphics.enableScissor(panelL + 2, panelTop + 2, panelR - 2, panelBottom - 2);
+        graphics.enableScissor(panelL + 2, panelTop + 26, panelR - 2, panelBottom - 2);
 
         int x = panelL + 12;
-        int y = panelTop + 10 - scroll;
+        int y = panelTop + 30 - scroll;
 
         if (!canEdit) {
             graphics.drawString(font,
@@ -171,10 +180,9 @@ public class WetnessSettingsScreen extends BaseSettingsScreen {
             y += 16;
         }
 
-        graphics.drawString(font,
-                Component.translatable("screen." + Features.MODID + ".wetness.hint"),
-                x, y, 0x808088, false);
-        y += 16;
+        String hint = switch(page) { case 0 -> "rainHelp"; case 1 -> "heatHelp"; default -> "coldHelp"; };
+        y += yblk.features.client.ui.HintLines.draw(graphics,font,Component.translatable("screen.features.ui."+hint),
+                x,y,panelR-x-10,0xFFB2D6E6,2) + 8;
 
         String[] keys = {
                 "screen." + Features.MODID + ".wetness.rain",
@@ -189,24 +197,30 @@ public class WetnessSettingsScreen extends BaseSettingsScreen {
 
         for (int i = 0; i < boxes.size(); i++) {
             EditBox box = boxes.get(i);
+            if (page != (i < 2 ? 0 : i < 6 ? 1 : 2)) {
+                box.visible = box.active = false;
+                continue;
+            }
+            graphics.fill(x-4,y-2,panelR-8,y+16,0xFF1F3039);
             graphics.drawString(font, Component.translatable(keys[i]), x, y + 3,
                     canEdit ? 0xC8C8D0 : 0x606068, false);
             dirtyDot(graphics, x - 6, y + 4, !nearDefault(i));
             tipKey(x, y, panelR - 12 - x, ROW, keys[i]);
             box.setX(panelR - 12 - box.getWidth());
             box.setY(y);
-            boolean visible = y + 14 > panelTop + 2 && y < panelBottom - 2;
+            boolean visible = y + 14 > panelTop + 26 && y < panelBottom - 2;
             box.visible = visible;
             box.active = visible && canEdit;
             box.setEditable(canEdit);
+            if (visible) box.render(graphics, mouseX, mouseY, partialTick);
             y += ROW;
         }
 
         graphics.disableScissor();
-        ScrollBar.draw(graphics, panelR, panelTop, panelBottom, scroll, maxScroll, ACCENT, v -> scroll = v);
+        ScrollBar.draw(graphics, panelR, panelTop + 26, panelBottom, scroll, maxScroll, ACCENT, v -> scroll = v);
 
         for (var child : children()) {
-            if (child instanceof AbstractWidget widget) {
+            if (!(child instanceof EditBox) && child instanceof AbstractWidget widget) {
                 widget.render(graphics, mouseX, mouseY, partialTick);
             }
         }
@@ -215,8 +229,8 @@ public class WetnessSettingsScreen extends BaseSettingsScreen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (mouseX >= panelL && mouseX < panelR && mouseY >= panelTop && mouseY < panelBottom) {
-            maxScroll = Math.max(0, contentH - Math.max(1, panelBottom - panelTop - 16));
-            scroll = Mth.clamp(scroll - (int) Math.signum(delta) * 12, 0, maxScroll);
+            maxScroll = Math.max(0, contentH - Math.max(1, panelBottom - panelTop - 34));
+            wheelMotion.wheel(scroll, -delta * 12, maxScroll);
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, delta);

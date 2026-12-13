@@ -410,11 +410,10 @@ public final class ServerTweaks {
         return false;
     }
 
-    public static void view(MinecraftServer server, String name) {
+    public static List<String> view(MinecraftServer server, String name) {
         List<String> lines = new ArrayList<>();
         if (server == null || name == null || name.isBlank()) {
-            FeaturesConfig.serverInvView = lines;
-            return;
+            return lines;
         }
         ServerPlayer online = server.getPlayerList().getPlayerByName(name);
         if (online != null) {
@@ -430,7 +429,7 @@ public final class ServerTweaks {
             lines.add(name);
             readOffline(server, name, lines);
         }
-        FeaturesConfig.serverInvView = lines;
+        return lines;
     }
 
     public static void setStack(MinecraftServer server, String name, String slot, String item, int count) {
@@ -457,7 +456,6 @@ public final class ServerTweaks {
                 player.getInventory().setItem(index, stack);
             }
         }
-        view(server, name);
         note(name + " inventory");
     }
 

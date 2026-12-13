@@ -21,6 +21,18 @@ public class RulesScreen extends Screen {
         super(Component.translatable("screen." + Features.MODID + ".server_tweaks.rules_title"));
     }
 
+    @SubscribeEvent
+    public static void onLogin(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingIn event) {
+        FeaturesConfig.setRemoteSession(!event.getConnection().isMemoryConnection());
+    }
+
+    @SubscribeEvent
+    public static void onLogout(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
+        FeaturesConfig.setRemoteSession(false);
+        FeaturesConfig.serverInvView = new java.util.ArrayList<>();
+        FeaturesConfig.serverTweaksPromptRules = false;
+    }
+
     public static void openIfNeeded() {
         Minecraft minecraft = Minecraft.getInstance();
         if (FeaturesConfig.serverTweaksPromptRules && minecraft.screen == null && minecraft.player != null) {

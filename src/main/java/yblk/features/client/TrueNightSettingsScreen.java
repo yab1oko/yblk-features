@@ -23,7 +23,7 @@ import java.util.Locale;
 import java.util.function.Consumer;
 
 public class TrueNightSettingsScreen extends BaseSettingsScreen {
-        private static final int PANEL = 0xFF16161C;
+        private static final int PANEL = yblk.features.client.ui.UiFrames.tint(0xFF121218, TrueNightSettingsScreen.ACCENT, 8);
     private static final int ACCENT = 0xFF9B3DCF;
     private static final int CHECK = 9;
     private static final int ROW = 16;
@@ -59,6 +59,7 @@ public class TrueNightSettingsScreen extends BaseSettingsScreen {
         panelL = (width - Math.min(PANEL_W, width - 16)) / 2;
         panelR = width - panelL;
         panelTop = 22;
+        pages(panelL+8,panelR-6,panelTop+5,"night fog");
         panelBottom = height - bottomPad - btnH - 6;
 
         int boxW = 48;
@@ -117,7 +118,8 @@ public class TrueNightSettingsScreen extends BaseSettingsScreen {
                 panelBottom - panelTop, ACCENT, 0xFF0A0A0E);
 
         int x = panelL + 12;
-        int y = panelTop + 12;
+        int y = panelTop + 32;
+        chanceBox.visible = fogMinBox.visible = fogMaxBox.visible = page == 1 && FeaturesConfig.trueNightFogEnabled;
 
         graphics.drawString(font,
                 Component.translatable("screen." + Features.MODID + ".true_night.hint"),
@@ -130,53 +132,57 @@ public class TrueNightSettingsScreen extends BaseSettingsScreen {
             y += 16;
         }
 
-        y = drawSection(graphics, x, y, "screen." + Features.MODID + ".true_night.darkness");
-        dirtyDot(graphics, x - 6, y + 4, !FeaturesConfig.trueNightMoonPhases);
-        y = drawCheckRow(graphics, x, y, mouseX, mouseY, FeaturesConfig.trueNightMoonPhases,
-                () -> FeaturesConfig.setTrueNightMoonPhases(!FeaturesConfig.trueNightMoonPhases),
-                FeaturesConfig.trueNightMoonPhases
-                        ? "screen." + Features.MODID + ".true_night.moon.on"
-                        : "screen." + Features.MODID + ".true_night.moon.off",
-                canEdit);
+        if (page == 0) {
+            y = drawSection(graphics, x, y, "screen." + Features.MODID + ".true_night.darkness");
+            dirtyDot(graphics, x - 6, y + 4, !FeaturesConfig.trueNightMoonPhases);
+            y = drawCheckRow(graphics, x, y, mouseX, mouseY, FeaturesConfig.trueNightMoonPhases,
+                    () -> FeaturesConfig.setTrueNightMoonPhases(!FeaturesConfig.trueNightMoonPhases),
+                    FeaturesConfig.trueNightMoonPhases
+                            ? "screen." + Features.MODID + ".true_night.moon.on"
+                            : "screen." + Features.MODID + ".true_night.moon.off",
+                    canEdit);
 
-        String strengthKey = FeaturesConfig.trueNightMoonPhases
-                ? "screen." + Features.MODID + ".true_night.darkness.value.moon"
-                : "screen." + Features.MODID + ".true_night.darkness.value.always";
-        graphics.drawString(font, Component.translatable(strengthKey), x, y + 2, 0xC8C8D0, false);
-        tipKey(x, y, panelR - 12 - x, 26, strengthKey);
-        y += 12;
-        y = drawDarknessSlider(graphics, x, y, mouseX, mouseY);
+            String strengthKey = FeaturesConfig.trueNightMoonPhases
+                    ? "screen." + Features.MODID + ".true_night.darkness.value.moon"
+                    : "screen." + Features.MODID + ".true_night.darkness.value.always";
+            graphics.drawString(font, Component.translatable(strengthKey), x, y + 2, 0xC8C8D0, false);
+            tipKey(x, y, panelR - 12 - x, 26, strengthKey);
+            y += 12;
+            y = drawDarknessSlider(graphics, x, y, mouseX, mouseY);
 
-        y += 6;
-        y = drawSection(graphics, x, y, "screen." + Features.MODID + ".true_night.fog");
-        dirtyDot(graphics, x - 6, y + 4, !FeaturesConfig.trueNightFogEnabled);
-        y = drawCheckRow(graphics, x, y, mouseX, mouseY, FeaturesConfig.trueNightFogEnabled,
-                () -> FeaturesConfig.setTrueNightFogEnabled(!FeaturesConfig.trueNightFogEnabled),
-                FeaturesConfig.trueNightFogEnabled
-                        ? "screen." + Features.MODID + ".true_night.fog.on"
-                        : "screen." + Features.MODID + ".true_night.fog.off",
-                canEdit);
-
-        boolean fogOn = FeaturesConfig.trueNightFogEnabled;
-        boolean fogEdit = canEdit && fogOn;
-        chanceBox.active = fogEdit;
-        fogMinBox.active = fogEdit;
-        fogMaxBox.active = fogEdit;
-        chanceBox.setEditable(fogEdit);
-        fogMinBox.setEditable(fogEdit);
-        fogMaxBox.setEditable(fogEdit);
-
-        if (fogOn) {
-            y = placeRow(graphics, x, y, chanceBox, "screen." + Features.MODID + ".true_night.fog.chance", FeaturesConfig.trueNightFogChance, 0.22f);
-            y = placeRow(graphics, x, y, fogMinBox, "screen." + Features.MODID + ".true_night.fog.min", FeaturesConfig.trueNightFogMin, 0.35f);
-            y = placeRow(graphics, x, y, fogMaxBox, "screen." + Features.MODID + ".true_night.fog.max", FeaturesConfig.trueNightFogMax, 0.95f);
-        } else {
-            chanceBox.setY(-100);
-            fogMinBox.setY(-100);
-            fogMaxBox.setY(-100);
         }
+        if (page == 1) {
+            y += 6;
+            y = drawSection(graphics, x, y, "screen." + Features.MODID + ".true_night.fog");
+            dirtyDot(graphics, x - 6, y + 4, !FeaturesConfig.trueNightFogEnabled);
+            y = drawCheckRow(graphics, x, y, mouseX, mouseY, FeaturesConfig.trueNightFogEnabled,
+                    () -> FeaturesConfig.setTrueNightFogEnabled(!FeaturesConfig.trueNightFogEnabled),
+                    FeaturesConfig.trueNightFogEnabled
+                            ? "screen." + Features.MODID + ".true_night.fog.on"
+                            : "screen." + Features.MODID + ".true_night.fog.off",
+                    canEdit);
 
-        if (canSeeAdminLock()) {
+            boolean fogOn = FeaturesConfig.trueNightFogEnabled;
+            boolean fogEdit = canEdit && fogOn;
+            chanceBox.active = fogEdit;
+            fogMinBox.active = fogEdit;
+            fogMaxBox.active = fogEdit;
+            chanceBox.setEditable(fogEdit);
+            fogMinBox.setEditable(fogEdit);
+            fogMaxBox.setEditable(fogEdit);
+
+            if (fogOn) {
+                y = placeRow(graphics, x, y, chanceBox, "screen." + Features.MODID + ".true_night.fog.chance", FeaturesConfig.trueNightFogChance, 0.22f);
+                y = placeRow(graphics, x, y, fogMinBox, "screen." + Features.MODID + ".true_night.fog.min", FeaturesConfig.trueNightFogMin, 0.35f);
+                y = placeRow(graphics, x, y, fogMaxBox, "screen." + Features.MODID + ".true_night.fog.max", FeaturesConfig.trueNightFogMax, 0.95f);
+            } else {
+                chanceBox.setY(-100);
+                fogMinBox.setY(-100);
+                fogMaxBox.setY(-100);
+            }
+
+        }
+        if (page == 0 && canSeeAdminLock()) {
             y += 8;
             y = drawSection(graphics, x, y, "screen." + Features.MODID + ".true_night.admin");
             dirtyDot(graphics, x - 6, y + 4, FeaturesConfig.trueNightAdminLocked);
@@ -243,7 +249,7 @@ public class TrueNightSettingsScreen extends BaseSettingsScreen {
     }
 
     private int drawSection(GuiGraphics g, int x, int y, String key) {
-        return SectionHeader.draw(g, font, x, y, Component.translatable(key));
+        return SectionHeader.colored(g, font, x, y, Component.translatable(key),12,ACCENT);
     }
 
     private int drawCheckRow(GuiGraphics g, int x, int y, int mx, int my, boolean on,
@@ -265,7 +271,7 @@ public class TrueNightSettingsScreen extends BaseSettingsScreen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0) {
-            if (canEdit && mouseX >= darknessSliderX && mouseX < darknessSliderX + darknessSliderW
+            if (page == 0 && canEdit && mouseX >= darknessSliderX && mouseX < darknessSliderX + darknessSliderW
                     && mouseY >= darknessSliderY && mouseY < darknessSliderY + 14) {
                 draggingDarkness = true;
                 setDragging(true);

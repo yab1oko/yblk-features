@@ -26,7 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class ItemRemoverSettingsScreen extends BaseSettingsScreen {
-    private static final int PANEL = 0xFF16161C;
+    private static final int PANEL = yblk.features.client.ui.UiFrames.tint(0xFF121218, ItemRemoverSettingsScreen.ACCENT, 8);
     private static final int ACCENT = 0xFFC96060;
     private static final int ROW_H = 22;
     private static final int LIST_PAD = 4;

@@ -29,7 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class ToolRestrictionsSettingsScreen extends BaseSettingsScreen {
-    private static final int PANEL = 0xFF16161C;
+    private static final int PANEL = yblk.features.client.ui.UiFrames.tint(0xFF121218, ToolRestrictionsSettingsScreen.ACCENT, 8);
     private static final int ACCENT = 0xFFC96060;
     private static final int ROW = 16;
     private static final int CHECK = 9;
@@ -45,6 +45,7 @@ public class ToolRestrictionsSettingsScreen extends BaseSettingsScreen {
     private int panelBottom;
     private int listTop;
     private int listBottom;
+    private final yblk.features.client.ui.ScrollMotion wheelMotion = new yblk.features.client.ui.ScrollMotion();
     private int scroll;
     private int maxScroll;
 
@@ -64,7 +65,7 @@ public class ToolRestrictionsSettingsScreen extends BaseSettingsScreen {
         panelBottom = height - 6 - btnH - 6;
 
         int inner = panelR - panelL - 24;
-        int addW = font.width(Component.translatable("screen." + Features.MODID + ".tool_restrictions.add")) + 12;
+        int addW = font.width(Component.translatable("screen." + Features.MODID + ".ui.add")) + 12;
         messageBox = field(panelL + 12, panelTop + 60, inner, FeaturesConfig.toolMessage,
                 "screen." + Features.MODID + ".tool_restrictions.message", value -> {
                     if (!value.equals(FeaturesConfig.toolMessage)) {
@@ -76,19 +77,19 @@ public class ToolRestrictionsSettingsScreen extends BaseSettingsScreen {
 
         int exceptionY = panelTop + 96;
         exceptionBox = field(panelL + 12, exceptionY, inner - addW - 4, "",
-                "screen." + Features.MODID + ".tool_restrictions.add", null);
+                "screen." + Features.MODID + ".ui.block", null);
         addRenderableWidget(exceptionBox);
         DarkButton addException = darkButton(panelR - 12 - addW, exceptionY, addW, 14,
-                Component.translatable("screen." + Features.MODID + ".tool_restrictions.add"), this::addException);
+                Component.translatable("screen." + Features.MODID + ".ui.add"), this::addException);
         addException.active = canEdit;
         addRenderableWidget(addException);
 
         int handY = panelTop + 128;
         handBox = field(panelL + 12, handY, inner - addW - 4, "",
-                "screen." + Features.MODID + ".tool_restrictions.add", null);
+                "screen." + Features.MODID + ".ui.block", null);
         addRenderableWidget(handBox);
         DarkButton addHand = darkButton(panelR - 12 - addW, handY, addW, 14,
-                Component.translatable("screen." + Features.MODID + ".tool_restrictions.add"), this::addHand);
+                Component.translatable("screen." + Features.MODID + ".ui.add"), this::addHand);
         addHand.active = canEdit;
         addRenderableWidget(addHand);
 
@@ -117,6 +118,7 @@ public class ToolRestrictionsSettingsScreen extends BaseSettingsScreen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        scroll = wheelMotion.update(scroll, maxScroll);
         hits.clear();
         List<String> exceptions = FeaturesConfig.toolExceptions;
         List<String> hand = FeaturesConfig.toolHand;
@@ -135,8 +137,9 @@ public class ToolRestrictionsSettingsScreen extends BaseSettingsScreen {
         String hint = canEdit
                 ? "screen." + Features.MODID + ".tool_restrictions.hint"
                 : "screen." + Features.MODID + ".tool_restrictions.locked";
-        HintLines.draw(graphics, font, Component.translatable(hint), x, panelTop + 4, panelR - panelL - 24,
-                canEdit ? 0x808088 : 0xE05050, 3);
+        graphics.fill(x-4,panelTop+3,panelR-8,panelTop+34,yblk.features.client.ui.UiFrames.tint(PANEL,ACCENT,12));
+        HintLines.draw(graphics, font, Component.translatable(hint), x, panelTop + 5, panelR - panelL - 24,
+                canEdit ? 0xFFD8D5DF : 0xE05050, 3);
 
         Checks.box(graphics, x, panelTop + 36, CHECK, FeaturesConfig.toolSound, ACCENT);
         String sound = FeaturesConfig.toolSound
@@ -371,7 +374,7 @@ public class ToolRestrictionsSettingsScreen extends BaseSettingsScreen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (mouseY >= listTop && mouseY < listBottom) {
-            scroll = Mth.clamp(scroll - (int) (delta * ROW), 0, maxScroll);
+            wheelMotion.wheel(scroll, -delta * ROW, maxScroll);
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, delta);

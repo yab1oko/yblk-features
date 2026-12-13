@@ -24,7 +24,7 @@ import java.util.List;
 import java.util.Locale;
 
 public class HideNamesSettingsScreen extends BaseSettingsScreen {
-    private static final int PANEL = 0xFF16161C;
+    private static final int PANEL = yblk.features.client.ui.UiFrames.tint(0xFF121218, HideNamesSettingsScreen.ACCENT, 8);
     private static final int ACCENT = 0xFFE8E8F0;
     private static final int CHECK = 9;
     private static final int ROW = 15;
@@ -33,6 +33,7 @@ public class HideNamesSettingsScreen extends BaseSettingsScreen {
 
     private final List<Hit> hits = new ArrayList<>();
     private EditBox addBox;
+    private final yblk.features.client.ui.ScrollMotion wheelMotion = new yblk.features.client.ui.ScrollMotion();
     private int scroll;
     private int maxScroll;
     private int panelL;
@@ -87,11 +88,16 @@ public class HideNamesSettingsScreen extends BaseSettingsScreen {
         return HideNames.canSeeAdminLock(minecraft != null ? minecraft.player : null);
     }
 
+    private int descriptionHeight() {
+        int lines = font.split(Component.translatable(FeaturesConfig.hideNamesMode.langKey() + ".desc"),panelR-panelL-24).size();
+        return Math.min(3,lines)*10+2;
+    }
+
     private int measureContentHeight() {
         int y = 0;
         y += 12 + 12; // player section + hint
         y += 12 + CHOICE_H + 6; // mode label + row
-        y += 12; // mode description
+        y += descriptionHeight();
         if (canSeeAdminLock()) {
             y += 8 + 12; // admin section
             y += ROW; // admin lock
@@ -112,7 +118,7 @@ public class HideNamesSettingsScreen extends BaseSettingsScreen {
             return;
         }
         int y = contentTop - scroll;
-        y += 12 + 12 + 12 + CHOICE_H + 6 + 12;
+        y += 12 + 12 + 12 + CHOICE_H + 6 + descriptionHeight();
         if (canSeeAdminLock()) {
             y += 8 + 12 + ROW;
         }
@@ -127,6 +133,7 @@ public class HideNamesSettingsScreen extends BaseSettingsScreen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        scroll = wheelMotion.update(scroll, maxScroll);
         hits.clear();
         contentH = measureContentHeight();
         maxScroll = Math.max(0, contentH - Math.max(1, panelBottom - contentTop - 4));
@@ -154,10 +161,9 @@ public class HideNamesSettingsScreen extends BaseSettingsScreen {
 
         y = drawSection(graphics, x, y, "screen." + Features.MODID + ".hide_names.mode");
         y = drawModeRow(graphics, x, right, y, mouseX, mouseY);
-        graphics.drawString(font,
-                Component.translatable(FeaturesConfig.hideNamesMode.langKey() + ".desc"),
-                x, y, 0x808088, false);
-        y += 12;
+        yblk.features.client.ui.HintLines.draw(graphics,font,Component.translatable(FeaturesConfig.hideNamesMode.langKey()+".desc"),
+                x,y,panelR-panelL-24,0xFFBDBCC8,3);
+        y += descriptionHeight();
 
         if (canSeeAdminLock()) {
             y += 8;
@@ -226,12 +232,7 @@ public class HideNamesSettingsScreen extends BaseSettingsScreen {
             boolean active = FeaturesConfig.hideNamesMode == mode;
             boolean hover = insidePanel(mx, my)
                     && mx >= x && mx < x + w && my >= y && my < y + CHOICE_H;
-            g.fill(x, y, x + w, y + CHOICE_H, active ? 0xFF2A3A48 : (hover ? 0xFF2A2A32 : 0xFF1A1A22));
-            if (active) {
-                g.fill(x, y + CHOICE_H - 2, x + w, y + CHOICE_H, ACCENT);
-            }
-            g.drawCenteredString(font, Component.translatable(mode.langKey()),
-                    x + w / 2, y + (CHOICE_H - 8) / 2, active ? 0xF0F0F0 : 0x9A9AA8);
+            yblk.features.client.ui.UiFrames.chip(g,font,x,y,w,CHOICE_H,Component.translatable(mode.langKey()),active,hover,0,ACCENT);
             if (active) {
                 dirtyDot(g, x + 2, y + 2, mode != HideNamesMode.MASKS);
             }
@@ -284,7 +285,7 @@ public class HideNamesSettingsScreen extends BaseSettingsScreen {
     }
 
     private int drawSection(GuiGraphics g, int x, int y, String key) {
-        return SectionHeader.draw(g, font, x, y, Component.translatable(key));
+        return SectionHeader.colored(g, font, x, y, Component.translatable(key),12,ACCENT);
     }
 
     private int drawCheckRow(GuiGraphics g, int x, int y, int mx, int my, boolean on,
@@ -328,7 +329,7 @@ public class HideNamesSettingsScreen extends BaseSettingsScreen {
         if (maxScroll <= 0 || !insidePanel(mouseX, mouseY)) {
             return super.mouseScrolled(mouseX, mouseY, delta);
         }
-        scroll = Mth.clamp(scroll - (int) Math.signum(delta) * 16, 0, maxScroll);
+        wheelMotion.wheel(scroll, -delta * 16, maxScroll);
         syncAddBox();
         return true;
     }

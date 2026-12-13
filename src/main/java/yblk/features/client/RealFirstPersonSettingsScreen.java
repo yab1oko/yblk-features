@@ -33,7 +33,7 @@ import java.util.function.Supplier;
  * Pose chips force live animations on the player for offset tuning.
  */
 public class RealFirstPersonSettingsScreen extends BaseSettingsScreen {
-    private static final int PANEL = 0xFF16161C;
+    private static final int PANEL = yblk.features.client.ui.UiFrames.tint(0xFF121218, RealFirstPersonSettingsScreen.ACCENT, 8);
     private static final int ACCENT = 0xFF4AA8C8;
     private static final int CHECK = 9;
     private static final int ROW = 15;
@@ -44,6 +44,7 @@ public class RealFirstPersonSettingsScreen extends BaseSettingsScreen {
     private static final int TUNE_H = 16;
 
     private final List<Hit> hits = new ArrayList<>();
+    private final yblk.features.client.ui.ScrollMotion wheelMotion = new yblk.features.client.ui.ScrollMotion();
     private int scroll;
     private int maxScroll;
     private int settingsL;
@@ -77,8 +78,9 @@ public class RealFirstPersonSettingsScreen extends BaseSettingsScreen {
         settingsR = width - sidePad;
         settingsL = settingsR - settingsW;
         panelTop = 22;
+        pages(settingsL+8,settingsR-6,panelTop+5,"hands camera mods");
         panelBottom = height - bottomPad - btnH - 6;
-        contentTop = panelTop + 8;
+        contentTop = panelTop + 29;
 
         contentH = measureContentHeight();
         maxScroll = Math.max(0, contentH - Math.max(1, panelBottom - contentTop - 4));
@@ -90,24 +92,37 @@ public class RealFirstPersonSettingsScreen extends BaseSettingsScreen {
         RfpPoseOverride.set(tunePose);
     }
 
+    @Override
+    protected void pageChanged() {
+        scroll = 0;
+        wheelMotion.snap(0);
+        hits.clear();
+    }
+
     private int measureContentHeight() {
         int textW = Math.max(40, (settingsR - settingsL) - 24);
         int y = 0;
-        y += wrappedHeight("screen." + Features.MODID + ".real_first_person.hint", textW);
-        y += 12 + CHOICE_H + 6;
-        y += wrappedHeight(FeaturesConfig.rfpHandMode.langKey() + ".desc", textW);
-        y += ROW; // hide head
-        y += ROW; // stuck
-        y += 8 + 12 + TUNE_H + 6 + ACTION_RESET_H + 6; // offsets + tune chips + reset
-        y += (12 + SLIDER_H + 4) * 5;
-        y += 8 + 12; // compat
-        y += wrappedHeight(taczStatusKey(), textW);
-        y += wrappedHeight(playerAnimatorStatusKey(), textW);
-        if (BetterCombatRfpCompat.isLoaded()) {
-            y += wrappedHeight("screen." + Features.MODID + ".real_first_person.compat.bc.on", textW);
+        if (page == 0) {
+            y += wrappedHeight("screen." + Features.MODID + ".real_first_person.hint", textW);
+            y += 12 + CHOICE_H + 6;
+            y += wrappedHeight(FeaturesConfig.rfpHandMode.langKey() + ".desc", textW);
+            y += ROW; // hide head
+            y += ROW; // stuck
         }
-        if (ModList.get().isLoaded("firstperson")) {
-            y += wrappedHeight("screen." + Features.MODID + ".real_first_person.compat.firstperson", textW);
+        if (page == 1) {
+            y += 8 + 12 + 2*TUNE_H + 9 + ACTION_RESET_H + 6; // offsets + tune chips + reset
+            y += (12 + SLIDER_H + 4) * 5;
+        }
+        if (page == 2) {
+            y += 8 + 12; // compat
+            y += wrappedHeight(taczStatusKey(), textW);
+            y += wrappedHeight(playerAnimatorStatusKey(), textW);
+            if (BetterCombatRfpCompat.isLoaded()) {
+                y += wrappedHeight("screen." + Features.MODID + ".real_first_person.compat.bc.on", textW);
+            }
+            if (ModList.get().isLoaded("firstperson")) {
+                y += wrappedHeight("screen." + Features.MODID + ".real_first_person.compat.firstperson", textW);
+            }
         }
         y += 8;
         return y;
@@ -132,6 +147,7 @@ public class RealFirstPersonSettingsScreen extends BaseSettingsScreen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        scroll = wheelMotion.update(scroll, maxScroll);
         hits.clear();
         contentH = measureContentHeight();
         maxScroll = Math.max(0, contentH - Math.max(1, panelBottom - contentTop - 4));
@@ -145,78 +161,84 @@ public class RealFirstPersonSettingsScreen extends BaseSettingsScreen {
         FeaturesScreen.drawGradientBorder(graphics, settingsL, panelTop, settingsR - settingsL,
                 panelBottom - panelTop, ACCENT, 0xFF0A0A0E);
 
-        graphics.enableScissor(settingsL + 2, panelTop + 2, settingsR - 2, panelBottom - 2);
+        graphics.enableScissor(settingsL + 2, contentTop - 3, settingsR - 2, panelBottom - 2);
 
         int x = settingsL + 12;
         int right = settingsR - 12;
         int y = contentTop - scroll;
 
-        y = drawWrapped(graphics, Component.translatable("screen." + Features.MODID + ".real_first_person.hint"),
-                x, y, right - x, 0x808088);
+        if (page == 0) {
+            y = drawWrapped(graphics, Component.translatable("screen." + Features.MODID + ".real_first_person.hint"),
+                    x, y, right - x, 0x808088);
 
-        y = drawSection(graphics, x, y, "screen." + Features.MODID + ".real_first_person.hands");
-        y = drawHandModeRow(graphics, x, right, y, mouseX, mouseY);
-        y = drawWrapped(graphics, Component.translatable(FeaturesConfig.rfpHandMode.langKey() + ".desc"),
-                x, y, right - x, 0x808088);
+            y = drawSection(graphics, x, y, "screen." + Features.MODID + ".real_first_person.hands");
+            y = drawHandModeRow(graphics, x, right, y, mouseX, mouseY);
+            y = drawWrapped(graphics, Component.translatable(FeaturesConfig.rfpHandMode.langKey() + ".desc"),
+                    x, y, right - x, 0x808088);
 
-        dirtyDot(graphics, x - 6, y + 4, !FeaturesConfig.rfpHideHead);
-        y = drawCheckRow(graphics, x, y, mouseX, mouseY, FeaturesConfig.rfpHideHead,
-                () -> FeaturesConfig.setRfpHideHead(!FeaturesConfig.rfpHideHead),
-                FeaturesConfig.rfpHideHead
-                        ? "screen." + Features.MODID + ".real_first_person.hide_head.on"
-                        : "screen." + Features.MODID + ".real_first_person.hide_head.off");
+            dirtyDot(graphics, x - 6, y + 4, !FeaturesConfig.rfpHideHead);
+            y = drawCheckRow(graphics, x, y, mouseX, mouseY, FeaturesConfig.rfpHideHead,
+                    () -> FeaturesConfig.setRfpHideHead(!FeaturesConfig.rfpHideHead),
+                    FeaturesConfig.rfpHideHead
+                            ? "screen." + Features.MODID + ".real_first_person.hide_head.on"
+                            : "screen." + Features.MODID + ".real_first_person.hide_head.off");
 
-        dirtyDot(graphics, x - 6, y + 4, !FeaturesConfig.rfpRenderStuck);
-        y = drawCheckRow(graphics, x, y, mouseX, mouseY, FeaturesConfig.rfpRenderStuck,
-                () -> FeaturesConfig.setRfpRenderStuck(!FeaturesConfig.rfpRenderStuck),
-                FeaturesConfig.rfpRenderStuck
-                        ? "screen." + Features.MODID + ".real_first_person.stuck.on"
-                        : "screen." + Features.MODID + ".real_first_person.stuck.off");
+            dirtyDot(graphics, x - 6, y + 4, !FeaturesConfig.rfpRenderStuck);
+            y = drawCheckRow(graphics, x, y, mouseX, mouseY, FeaturesConfig.rfpRenderStuck,
+                    () -> FeaturesConfig.setRfpRenderStuck(!FeaturesConfig.rfpRenderStuck),
+                    FeaturesConfig.rfpRenderStuck
+                            ? "screen." + Features.MODID + ".real_first_person.stuck.on"
+                            : "screen." + Features.MODID + ".real_first_person.stuck.off");
 
-        y += 8;
-        y = drawSection(graphics, x, y, "screen." + Features.MODID + ".real_first_person.offsets");
-        y = drawTunePoseRow(graphics, x, right, y, mouseX, mouseY);
-        y = drawResetBtn(graphics, x, right, y, mouseX, mouseY);
-
-        y = drawOffsetSlider(graphics, x, right, y, mouseX, mouseY,
-                "screen." + Features.MODID + ".real_first_person.offset.stand",
-                () -> FeaturesConfig.rfpOffsetStand, FeaturesConfig::setRfpOffsetStand, RfpTunePose.STAND,
-                FeaturesConfig.RFP_DEFAULT_STAND);
-        y = drawOffsetSlider(graphics, x, right, y, mouseX, mouseY,
-                "screen." + Features.MODID + ".real_first_person.offset.sneak",
-                () -> FeaturesConfig.rfpOffsetSneak, FeaturesConfig::setRfpOffsetSneak, RfpTunePose.SNEAK,
-                FeaturesConfig.RFP_DEFAULT_SNEAK);
-        y = drawOffsetSlider(graphics, x, right, y, mouseX, mouseY,
-                "screen." + Features.MODID + ".real_first_person.offset.sit",
-                () -> FeaturesConfig.rfpOffsetSit, FeaturesConfig::setRfpOffsetSit, RfpTunePose.SIT,
-                FeaturesConfig.RFP_DEFAULT_SIT);
-        y = drawOffsetSlider(graphics, x, right, y, mouseX, mouseY,
-                "screen." + Features.MODID + ".real_first_person.offset.swim",
-                () -> FeaturesConfig.rfpOffsetSwim, FeaturesConfig::setRfpOffsetSwim, RfpTunePose.SWIM,
-                FeaturesConfig.RFP_DEFAULT_SWIM);
-        y = drawOffsetSlider(graphics, x, right, y, mouseX, mouseY,
-                "screen." + Features.MODID + ".real_first_person.offset.elytra",
-                () -> FeaturesConfig.rfpOffsetElytra, FeaturesConfig::setRfpOffsetElytra, RfpTunePose.ELYTRA,
-                FeaturesConfig.RFP_DEFAULT_ELYTRA);
-
-        y += 8;
-        y = drawSection(graphics, x, y, "screen." + Features.MODID + ".real_first_person.compat");
-        y = drawWrapped(graphics, Component.translatable(taczStatusKey()), x, y, right - x, 0xA0A0A8);
-        y = drawWrapped(graphics, Component.translatable(playerAnimatorStatusKey()), x, y, right - x, 0xA0A0A8);
-        if (BetterCombatRfpCompat.isLoaded()) {
-            y = drawWrapped(graphics,
-                    Component.translatable("screen." + Features.MODID + ".real_first_person.compat.bc.on"),
-                    x, y, right - x, 0xA0A0A8);
         }
-        if (ModList.get().isLoaded("firstperson")) {
-            y = drawWrapped(graphics,
-                    Component.translatable("screen." + Features.MODID + ".real_first_person.compat.firstperson"),
-                    x, y, right - x, 0xE09050);
-        }
+        if (page == 1) {
+            y += 8;
+            y = drawSection(graphics, x, y, "screen." + Features.MODID + ".real_first_person.offsets");
+            y = drawTunePoseRow(graphics, x, right, y, mouseX, mouseY);
+            y = drawResetBtn(graphics, x, right, y, mouseX, mouseY);
 
+            y = drawOffsetSlider(graphics, x, right, y, mouseX, mouseY,
+                    "screen." + Features.MODID + ".real_first_person.offset.stand",
+                    () -> FeaturesConfig.rfpOffsetStand, FeaturesConfig::setRfpOffsetStand, RfpTunePose.STAND,
+                    FeaturesConfig.RFP_DEFAULT_STAND);
+            y = drawOffsetSlider(graphics, x, right, y, mouseX, mouseY,
+                    "screen." + Features.MODID + ".real_first_person.offset.sneak",
+                    () -> FeaturesConfig.rfpOffsetSneak, FeaturesConfig::setRfpOffsetSneak, RfpTunePose.SNEAK,
+                    FeaturesConfig.RFP_DEFAULT_SNEAK);
+            y = drawOffsetSlider(graphics, x, right, y, mouseX, mouseY,
+                    "screen." + Features.MODID + ".real_first_person.offset.sit",
+                    () -> FeaturesConfig.rfpOffsetSit, FeaturesConfig::setRfpOffsetSit, RfpTunePose.SIT,
+                    FeaturesConfig.RFP_DEFAULT_SIT);
+            y = drawOffsetSlider(graphics, x, right, y, mouseX, mouseY,
+                    "screen." + Features.MODID + ".real_first_person.offset.swim",
+                    () -> FeaturesConfig.rfpOffsetSwim, FeaturesConfig::setRfpOffsetSwim, RfpTunePose.SWIM,
+                    FeaturesConfig.RFP_DEFAULT_SWIM);
+            y = drawOffsetSlider(graphics, x, right, y, mouseX, mouseY,
+                    "screen." + Features.MODID + ".real_first_person.offset.elytra",
+                    () -> FeaturesConfig.rfpOffsetElytra, FeaturesConfig::setRfpOffsetElytra, RfpTunePose.ELYTRA,
+                    FeaturesConfig.RFP_DEFAULT_ELYTRA);
+
+        }
+        if (page == 2) {
+            y += 8;
+            y = drawSection(graphics, x, y, "screen." + Features.MODID + ".real_first_person.compat");
+            y = drawWrapped(graphics, Component.translatable(taczStatusKey()), x, y, right - x, 0xA0A0A8);
+            y = drawWrapped(graphics, Component.translatable(playerAnimatorStatusKey()), x, y, right - x, 0xA0A0A8);
+            if (BetterCombatRfpCompat.isLoaded()) {
+                y = drawWrapped(graphics,
+                        Component.translatable("screen." + Features.MODID + ".real_first_person.compat.bc.on"),
+                        x, y, right - x, 0xA0A0A8);
+            }
+            if (ModList.get().isLoaded("firstperson")) {
+                y = drawWrapped(graphics,
+                        Component.translatable("screen." + Features.MODID + ".real_first_person.compat.firstperson"),
+                        x, y, right - x, 0xE09050);
+            }
+
+        }
         graphics.disableScissor();
 
-        ScrollBar.draw(graphics, settingsR, panelTop, panelBottom, scroll, maxScroll, ACCENT, v -> scroll = v);
+        ScrollBar.draw(graphics, settingsR, contentTop - 3, panelBottom, scroll, maxScroll, ACCENT, v -> scroll = v);
 
         super.render(graphics, mouseX, mouseY, partialTick);
     }
@@ -224,18 +246,18 @@ public class RealFirstPersonSettingsScreen extends BaseSettingsScreen {
     private int drawTunePoseRow(GuiGraphics g, int left, int right, int y, int mx, int my) {
         RfpTunePose[] values = RfpTunePose.values();
         int gap = 3;
-        int w = Math.max(36, ((right - left) - gap * (values.length - 1)) / values.length);
+        int w = (right-left-2*gap)/3;
         int x = left;
         for (RfpTunePose pose : values) {
+            if (x + w > right) {
+                y += TUNE_H + gap;
+                x = left;
+                w = (right-left-gap)/2;
+            }
             boolean active = tunePose == pose;
             boolean hover = insideSettings(mx, my)
                     && mx >= x && mx < x + w && my >= y && my < y + TUNE_H;
-            g.fill(x, y, x + w, y + TUNE_H, active ? 0xFF2A3A48 : (hover ? 0xFF2A2A32 : 0xFF1A1A22));
-            if (active) {
-                g.fill(x, y + TUNE_H - 2, x + w, y + TUNE_H, ACCENT);
-            }
-            g.drawCenteredString(font, Component.translatable(pose.langKey()),
-                    x + w / 2, y + (TUNE_H - 8) / 2, active ? 0xF0F0F0 : 0x9A9AA8);
+            yblk.features.client.ui.UiFrames.chip(g,font,x,y,w,TUNE_H,Component.translatable(pose.langKey()),active,hover,0,ACCENT);
             final RfpTunePose select = pose;
             hits.add(new Hit(x, y, w, TUNE_H, () -> {
                 tunePose = select;
@@ -279,12 +301,7 @@ public class RealFirstPersonSettingsScreen extends BaseSettingsScreen {
             boolean active = FeaturesConfig.rfpHandMode == mode;
             boolean hover = insideSettings(mx, my)
                     && mx >= x && mx < x + w && my >= y && my < y + CHOICE_H;
-            g.fill(x, y, x + w, y + CHOICE_H, active ? 0xFF2A3A48 : (hover ? 0xFF2A2A32 : 0xFF1A1A22));
-            if (active) {
-                g.fill(x, y + CHOICE_H - 2, x + w, y + CHOICE_H, ACCENT);
-            }
-            g.drawCenteredString(font, Component.translatable(mode.langKey()),
-                    x + w / 2, y + (CHOICE_H - 8) / 2, active ? 0xF0F0F0 : 0x9A9AA8);
+            yblk.features.client.ui.UiFrames.chip(g,font,x,y,w,CHOICE_H,Component.translatable(mode.langKey()),active,hover,0,ACCENT);
             if (active) {
                 dirtyDot(g, x + 2, y + 2, mode != RfpHandMode.OFF);
             }
@@ -344,7 +361,7 @@ public class RealFirstPersonSettingsScreen extends BaseSettingsScreen {
     }
 
     private int drawSection(GuiGraphics g, int x, int y, String key) {
-        return SectionHeader.draw(g, font, x, y, Component.translatable(key));
+        return SectionHeader.colored(g, font, x, y, Component.translatable(key),12,ACCENT);
     }
 
     private int drawCheckRow(GuiGraphics g, int x, int y, int mx, int my, boolean on,
@@ -362,7 +379,7 @@ public class RealFirstPersonSettingsScreen extends BaseSettingsScreen {
     }
 
     private boolean insideSettings(double mx, double my) {
-        return mx >= settingsL && mx < settingsR && my >= panelTop && my < panelBottom;
+        return mx >= settingsL && mx < settingsR && my >= contentTop - 3 && my < panelBottom;
     }
 
     @Override
@@ -400,7 +417,7 @@ public class RealFirstPersonSettingsScreen extends BaseSettingsScreen {
         if (maxScroll <= 0 || !insideSettings(mouseX, mouseY)) {
             return super.mouseScrolled(mouseX, mouseY, delta);
         }
-        scroll = Mth.clamp(scroll - (int) Math.signum(delta) * 16, 0, maxScroll);
+        wheelMotion.wheel(scroll, -delta * 16, maxScroll);
         return true;
     }
 

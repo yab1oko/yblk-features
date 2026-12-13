@@ -110,7 +110,7 @@ public final class SettingCatalog {
         return switch (screen) {
             case "mob_spawn" -> "mob_spawn_block";
             case "color_picker" -> null;
-            case "inventory_revamp", "border_danger", "hud_hide", "f3_hide", "hide_names",
+            case "command_blocker", "interaction_blocker", "tool_restrictions", "inventory_revamp", "border_danger", "hud_hide", "f3_hide", "hide_names",
                     "real_first_person", "true_night", "local_chat", "wetness", "item_remover",
                     "portal_lock", "elytra_rules", "mob_drops", "villager_trades", "item_weight",
                     "server_tweaks" -> screen;

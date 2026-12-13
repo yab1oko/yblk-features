@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.1.0 — Minecraft 1.20.1 Forge
+
+- Redesigned the settings screens with grouped controls, clearer labels and a consistent layout for server settings, Item Weight, Inventory Revamp and other modules.
+- Smoothed scrolling, kept module cards clear of the search bar and improved long Russian titles. Wider screens keep three columns. Inventory slots are square again.
+- Fixed search results opening the wrong settings page.
+- Fixed dedicated server startup by keeping client menu setup on the client.
+- Server settings now stay separate from local preferences. Wetness sync no longer overwrites unrelated settings, and disconnecting restores the local configuration.
+- Inventory previews now go only to the requesting admin. Fixed kit editing permissions, multi-word kick reasons and rule prompts during sync.
+
 ## 2.0.0 — Minecraft 1.20.1 Forge
 
 Everything since 1.2.1.

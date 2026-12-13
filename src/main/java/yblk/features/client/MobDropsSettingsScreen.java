@@ -29,7 +29,7 @@ import java.util.List;
 
 /** Pick a mob, see its loot, turn drops off, or add new ones. */
 public class MobDropsSettingsScreen extends BaseSettingsScreen {
-    private static final int PANEL = 0xFF16161C;
+    private static final int PANEL = yblk.features.client.ui.UiFrames.tint(0xFF121218, MobDropsSettingsScreen.ACCENT, 8);
     private static final int ACCENT = 0xFFC4A15A;
     private static final int ROW = 20;
     private static final int CHECK = 9;

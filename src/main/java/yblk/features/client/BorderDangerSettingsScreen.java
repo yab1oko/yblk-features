@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.function.IntConsumer;
 
 public class BorderDangerSettingsScreen extends BaseSettingsScreen {
-        private static final int PANEL = 0xFF16161C;
+        private static final int PANEL = yblk.features.client.ui.UiFrames.tint(0xFF121218, BorderDangerSettingsScreen.ACCENT, 8);
     private static final int ACCENT = 0xFFE88C40;
     private static final int CHECK = 9;
     private static final int ROW = 16;
@@ -39,6 +39,7 @@ public class BorderDangerSettingsScreen extends BaseSettingsScreen {
     private EditBox dangerBox;
     private EditBox visualBox;
     private EditBox approachBox;
+    private final yblk.features.client.ui.ScrollMotion wheelMotion = new yblk.features.client.ui.ScrollMotion();
     private int scroll;
     private int maxScroll;
     private int panelL;
@@ -71,11 +72,12 @@ public class BorderDangerSettingsScreen extends BaseSettingsScreen {
         panelL = (width - Math.min(PANEL_W, width - 16)) / 2;
         panelR = width - panelL;
         panelTop = titleH;
+        pages(panelL+8,panelR-6,panelTop+5,"danger warning barrier");
         int footerTop = customBarrier
                 ? height - bottomPad - btnH - 4 - DROP_H
                 : height - bottomPad - btnH - 2;
         panelBottom = footerTop - 4;
-        contentTop = panelTop + 6;
+        contentTop = panelTop + 29;
 
         dropL = panelL;
         dropR = panelR;
@@ -149,24 +151,37 @@ public class BorderDangerSettingsScreen extends BaseSettingsScreen {
         return box;
     }
 
+    @Override
+    protected void pageChanged() {
+        scroll = 0;
+        wheelMotion.snap(0);
+        hits.clear();
+    }
+
     private int measureContentHeight() {
         int y = 0;
-        y += ROW * 3 + 4; // distances
-        y += 12 + CHOICE_H + SECTION_GAP; // harm
-        if (FeaturesConfig.borderHarmMode == BorderHarmMode.EFFECTS) {
-            int rows = (BorderEffectOptions.ALL.size() + 1) / 2;
-            y += 12 + rows * ROW + SECTION_GAP;
+        if (page == 0) {
+            y += ROW * 3 + 4; // distances
+            y += 12 + CHOICE_H + SECTION_GAP; // harm
+            if (FeaturesConfig.borderHarmMode == BorderHarmMode.EFFECTS) {
+                int rows = (BorderEffectOptions.ALL.size() + 1) / 2;
+                y += 12 + rows * ROW + SECTION_GAP;
+            }
         }
-        y += 12 + ROW; // warning checkbox
-        y += 12 + CHOICE_H + SECTION_GAP; // style
-        if (FeaturesConfig.borderShowWarning) {
-            y += 12 + ROW * 2 + SECTION_GAP; // colors
-            y += CHOICE_H + 4; // edit texts button
+        if (page == 1) {
+            y += 12 + ROW; // warning checkbox
+            y += 12 + CHOICE_H + SECTION_GAP; // style
+            if (FeaturesConfig.borderShowWarning) {
+                y += 12 + ROW * 2 + SECTION_GAP; // colors
+                y += CHOICE_H + 4; // edit texts button
+            }
         }
-        y += 12 + CHOICE_H + SECTION_GAP; // barrier modes
-        y += ROW + 2; // hide vanilla red tint
-        int fxRows = (BorderZoneFx.values().length + 1) / 2;
-        y += 12 + fxRows * ROW + 4; // fx
+        if (page == 2) {
+            y += 12 + CHOICE_H + SECTION_GAP; // barrier modes
+            y += ROW + 2; // hide vanilla red tint
+            int fxRows = (BorderZoneFx.values().length + 1) / 2;
+            y += 12 + fxRows * ROW + 4; // fx
+        }
         return y;
     }
 
@@ -180,13 +195,14 @@ public class BorderDangerSettingsScreen extends BaseSettingsScreen {
     private void placeBox(EditBox box, int y) {
         box.setX(panelR - 12 - box.getWidth());
         box.setY(y);
-        boolean visible = y + box.getHeight() > panelTop + 2 && y < panelBottom - 2;
+        boolean visible = page == 0 && y + box.getHeight() > contentTop - 3 && y < panelBottom - 2;
         box.visible = visible;
         box.active = visible;
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        scroll = wheelMotion.update(scroll, maxScroll);
         hits.clear();
         contentH = measureContentHeight();
         maxScroll = Math.max(0, contentH - Math.max(1, panelBottom - contentTop - 4));
@@ -200,82 +216,88 @@ public class BorderDangerSettingsScreen extends BaseSettingsScreen {
         FeaturesScreen.drawGradientBorder(graphics, panelL, panelTop, panelR - panelL,
                 panelBottom - panelTop, ACCENT, 0xFF0A0A0E);
 
-        graphics.enableScissor(panelL + 2, panelTop + 2, panelR - 2, panelBottom - 2);
+        graphics.enableScissor(panelL + 2, contentTop - 3, panelR - 2, panelBottom - 2);
 
         int left = panelL + 10;
         int right = panelR - 10;
         int y = contentTop - scroll;
 
-        y = drawDistanceRow(graphics, left, y, "screen." + Features.MODID + ".border_danger.distance.harm");
-        y = drawDistanceRow(graphics, left, y, "screen." + Features.MODID + ".border_danger.distance.visual");
-        y = drawDistanceRow(graphics, left, y, "screen." + Features.MODID + ".border_danger.distance.approach");
-        y += 2;
+        if (page == 0) {
+            y = drawDistanceRow(graphics, left, y, "screen." + Features.MODID + ".border_danger.distance.harm");
+            y = drawDistanceRow(graphics, left, y, "screen." + Features.MODID + ".border_danger.distance.visual");
+            y = drawDistanceRow(graphics, left, y, "screen." + Features.MODID + ".border_danger.distance.approach");
+            y += 2;
 
-        y = drawSectionLabel(graphics, left, y, "screen." + Features.MODID + ".border_danger.harm");
-        y = drawModeRow(graphics, left, right, y, mouseX, mouseY);
+            y = drawSectionLabel(graphics, left, y, "screen." + Features.MODID + ".border_danger.harm");
+            y = drawModeRow(graphics, left, right, y, mouseX, mouseY);
 
-        if (FeaturesConfig.borderHarmMode == BorderHarmMode.EFFECTS) {
-            y = drawSectionLabel(graphics, left, y + 1, "screen." + Features.MODID + ".border_danger.effects");
-            y = drawEffectToggles(graphics, left, right, y, mouseX, mouseY);
+            if (FeaturesConfig.borderHarmMode == BorderHarmMode.EFFECTS) {
+                y = drawSectionLabel(graphics, left, y + 1, "screen." + Features.MODID + ".border_danger.effects");
+                y = drawEffectToggles(graphics, left, right, y, mouseX, mouseY);
+            }
+
         }
+        if (page == 1) {
+            y = drawSectionLabel(graphics, left, y + SECTION_GAP, "screen." + Features.MODID + ".border_danger.warning");
+            y = drawToggleRow(graphics, left, y, mouseX, mouseY,
+                    FeaturesConfig.borderShowWarning,
+                    () -> FeaturesConfig.setBorderShowWarning(!FeaturesConfig.borderShowWarning),
+                    FeaturesConfig.borderShowWarning
+                            ? "screen." + Features.MODID + ".border_danger.warning.on"
+                            : "screen." + Features.MODID + ".border_danger.warning.off");
 
-        y = drawSectionLabel(graphics, left, y + SECTION_GAP, "screen." + Features.MODID + ".border_danger.warning");
-        y = drawToggleRow(graphics, left, y, mouseX, mouseY,
-                FeaturesConfig.borderShowWarning,
-                () -> FeaturesConfig.setBorderShowWarning(!FeaturesConfig.borderShowWarning),
-                FeaturesConfig.borderShowWarning
-                        ? "screen." + Features.MODID + ".border_danger.warning.on"
-                        : "screen." + Features.MODID + ".border_danger.warning.off");
+            y = drawSectionLabel(graphics, left, y + 1, "screen." + Features.MODID + ".border_danger.warn_style");
+            y = drawEnumRow(graphics, left, right, y, mouseX, mouseY,
+                    BorderWarningStyle.values(), FeaturesConfig.borderWarningStyle,
+                    FeaturesConfig::setBorderWarningStyle, BorderWarningStyle::langKey);
 
-        y = drawSectionLabel(graphics, left, y + 1, "screen." + Features.MODID + ".border_danger.warn_style");
-        y = drawEnumRow(graphics, left, right, y, mouseX, mouseY,
-                BorderWarningStyle.values(), FeaturesConfig.borderWarningStyle,
-                FeaturesConfig::setBorderWarningStyle, BorderWarningStyle::langKey);
+            if (FeaturesConfig.borderShowWarning) {
+                y = drawSectionLabel(graphics, left, y + 1, "screen." + Features.MODID + ".border_danger.warn_colors");
+                y = drawColorRow(graphics, left, y, mouseX, mouseY,
+                        "screen." + Features.MODID + ".border_danger.warn_colors.approach",
+                        FeaturesConfig.borderWarnColorApproachA, FeaturesConfig.borderWarnColorApproachB,
+                        FeaturesConfig::setBorderWarnColorApproachA, FeaturesConfig::setBorderWarnColorApproachB);
+                y = drawColorRow(graphics, left, y, mouseX, mouseY,
+                        "screen." + Features.MODID + ".border_danger.warn_colors.danger",
+                        FeaturesConfig.borderWarnColorDangerA, FeaturesConfig.borderWarnColorDangerB,
+                        FeaturesConfig::setBorderWarnColorDangerA, FeaturesConfig::setBorderWarnColorDangerB);
+                y = drawActionButton(graphics, left, right, y, mouseX, mouseY,
+                        "screen." + Features.MODID + ".border_danger.warn_text.button",
+                        () -> {
+                            if (minecraft != null) {
+                                minecraft.setScreen(new BorderWarningTextScreen(this));
+                            }
+                        });
+            }
 
-        if (FeaturesConfig.borderShowWarning) {
-            y = drawSectionLabel(graphics, left, y + 1, "screen." + Features.MODID + ".border_danger.warn_colors");
-            y = drawColorRow(graphics, left, y, mouseX, mouseY,
-                    "screen." + Features.MODID + ".border_danger.warn_colors.approach",
-                    FeaturesConfig.borderWarnColorApproachA, FeaturesConfig.borderWarnColorApproachB,
-                    FeaturesConfig::setBorderWarnColorApproachA, FeaturesConfig::setBorderWarnColorApproachB);
-            y = drawColorRow(graphics, left, y, mouseX, mouseY,
-                    "screen." + Features.MODID + ".border_danger.warn_colors.danger",
-                    FeaturesConfig.borderWarnColorDangerA, FeaturesConfig.borderWarnColorDangerB,
-                    FeaturesConfig::setBorderWarnColorDangerA, FeaturesConfig::setBorderWarnColorDangerB);
-            y = drawActionButton(graphics, left, right, y, mouseX, mouseY,
-                    "screen." + Features.MODID + ".border_danger.warn_text.button",
-                    () -> {
-                        if (minecraft != null) {
-                            minecraft.setScreen(new BorderWarningTextScreen(this));
+        }
+        if (page == 2) {
+            y = drawSectionLabel(graphics, left, y + SECTION_GAP, "screen." + Features.MODID + ".border_danger.barrier");
+            y = drawEnumRow(graphics, left, right, y, mouseX, mouseY,
+                    BorderBarrierVisual.values(), FeaturesConfig.borderBarrierVisual,
+                    visual -> {
+                        FeaturesConfig.setBorderBarrierVisual(visual);
+                        if (visual == BorderBarrierVisual.CUSTOM && CustomBarrierTexture.hasFile()) {
+                            CustomBarrierTexture.reload();
                         }
-                    });
+                        rebuildKeepingScroll();
+                    }, BorderBarrierVisual::langKey);
+            y = drawToggleRow(graphics, left, y, mouseX, mouseY,
+                    FeaturesConfig.borderHideVanillaRedTint,
+                    () -> FeaturesConfig.setBorderHideVanillaRedTint(!FeaturesConfig.borderHideVanillaRedTint),
+                    FeaturesConfig.borderHideVanillaRedTint
+                            ? "screen." + Features.MODID + ".border_danger.vanilla_red.off"
+                            : "screen." + Features.MODID + ".border_danger.vanilla_red.on");
+
+            y = drawSectionLabel(graphics, left, y + SECTION_GAP, "screen." + Features.MODID + ".border_danger.fx");
+            drawFxToggles(graphics, left, right, y, mouseX, mouseY);
+
         }
-
-        y = drawSectionLabel(graphics, left, y + SECTION_GAP, "screen." + Features.MODID + ".border_danger.barrier");
-        y = drawEnumRow(graphics, left, right, y, mouseX, mouseY,
-                BorderBarrierVisual.values(), FeaturesConfig.borderBarrierVisual,
-                visual -> {
-                    FeaturesConfig.setBorderBarrierVisual(visual);
-                    if (visual == BorderBarrierVisual.CUSTOM && CustomBarrierTexture.hasFile()) {
-                        CustomBarrierTexture.reload();
-                    }
-                    rebuildKeepingScroll();
-                }, BorderBarrierVisual::langKey);
-        y = drawToggleRow(graphics, left, y, mouseX, mouseY,
-                FeaturesConfig.borderHideVanillaRedTint,
-                () -> FeaturesConfig.setBorderHideVanillaRedTint(!FeaturesConfig.borderHideVanillaRedTint),
-                FeaturesConfig.borderHideVanillaRedTint
-                        ? "screen." + Features.MODID + ".border_danger.vanilla_red.off"
-                        : "screen." + Features.MODID + ".border_danger.vanilla_red.on");
-
-        y = drawSectionLabel(graphics, left, y + SECTION_GAP, "screen." + Features.MODID + ".border_danger.fx");
-        drawFxToggles(graphics, left, right, y, mouseX, mouseY);
-
         // EditBoxes must draw under the same scissor or they float above the panel when scrolled.
         renderDistanceBoxes(graphics, mouseX, mouseY, partialTick);
         graphics.disableScissor();
 
-        ScrollBar.draw(graphics, panelR, panelTop, panelBottom, scroll, maxScroll, ACCENT, v -> scroll = v);
+        ScrollBar.draw(graphics, panelR, contentTop - 3, panelBottom, scroll, maxScroll, ACCENT, v -> scroll = v);
 
         if (FeaturesConfig.borderBarrierVisual == BorderBarrierVisual.CUSTOM) {
             drawDropZone(graphics, mouseX, mouseY);
@@ -382,8 +404,7 @@ public class BorderDangerSettingsScreen extends BaseSettingsScreen {
     }
 
     private int drawSectionLabel(GuiGraphics graphics, int x, int y, String key) {
-        graphics.drawString(font, Component.translatable(key), x, y, 0xC8C8D0, false);
-        return y + 11;
+        return yblk.features.client.ui.SectionHeader.colored(graphics,font,x,y,Component.translatable(key),11,ACCENT);
     }
 
     private int drawModeRow(GuiGraphics g, int left, int right, int y, int mx, int my) {
@@ -463,11 +484,7 @@ public class BorderDangerSettingsScreen extends BaseSettingsScreen {
 
     private void drawChoice(GuiGraphics g, int x, int y, int w, int h, Component label, boolean active, int mx, int my) {
         boolean hover = mx >= x && mx < x + w && my >= y && my < y + h && insidePanel(mx, my);
-        g.fill(x, y, x + w, y + h, active ? 0xFF3A2A1C : (hover ? 0xFF2A2A32 : 0xFF1A1A22));
-        if (active) {
-            g.fill(x, y + h - 2, x + w, y + h, ACCENT);
-        }
-        g.drawCenteredString(font, label, x + w / 2, y + (h - 8) / 2, active ? 0xF0F0F0 : 0x9A9AA8);
+        yblk.features.client.ui.UiFrames.chip(g,font,x,y,w,h,label,active,hover,0,ACCENT);
     }
 
     private static void drawCheck(GuiGraphics g, int x, int y, boolean on) {
@@ -475,7 +492,7 @@ public class BorderDangerSettingsScreen extends BaseSettingsScreen {
     }
 
     private boolean insidePanel(double mx, double my) {
-        return mx >= panelL && mx < panelR && my >= panelTop && my < panelBottom;
+        return mx >= panelL && mx < panelR && my >= contentTop - 3 && my < panelBottom;
     }
 
     private void addHit(int x, int y, int w, int h, int mx, int my, Runnable action) {
@@ -508,7 +525,7 @@ public class BorderDangerSettingsScreen extends BaseSettingsScreen {
         if (!insidePanel(mouseX, mouseY) && maxScroll <= 0) {
             return super.mouseScrolled(mouseX, mouseY, delta);
         }
-        scroll = Mth.clamp(scroll - (int) Math.signum(delta) * 14, 0, maxScroll);
+        wheelMotion.wheel(scroll, -delta * 14, maxScroll);
         syncBoxes();
         return true;
     }

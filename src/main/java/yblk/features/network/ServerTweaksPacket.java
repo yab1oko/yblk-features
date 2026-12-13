@@ -81,6 +81,10 @@ public class ServerTweaksPacket {
     }
 
     public static ServerTweaksPacket current(boolean openRules) {
+        return snapshot(openRules, List.of());
+    }
+
+    static ServerTweaksPacket snapshot(boolean openRules, List<String> inventory) {
         return new ServerTweaksPacket(FeaturesConfig.serverTweaksEnabled, openRules, FeaturesConfig.serverMotd,
                 FeaturesConfig.serverJoin, FeaturesConfig.serverLeave, FeaturesConfig.serverWelcome, FeaturesConfig.serverWelcomeSub,
                 new ArrayList<>(FeaturesConfig.serverRules), FeaturesConfig.serverTabHeader, FeaturesConfig.serverTabFooter,
@@ -89,7 +93,7 @@ public class ServerTweaksPacket {
                 FeaturesConfig.serverCheckBreak, FeaturesConfig.serverCheckXray, FeaturesConfig.serverCheckDupe,
                 new ArrayList<>(FeaturesConfig.serverKits), new ArrayList<>(FeaturesConfig.serverRoles),
                 new ArrayList<>(FeaturesConfig.serverMutes), new ArrayList<>(FeaturesConfig.serverLog),
-                new ArrayList<>(FeaturesConfig.serverInvView), FeaturesConfig.serverHidePing,
+                inventory, FeaturesConfig.serverHidePing,
                 FeaturesConfig.serverSortTab, FeaturesConfig.serverRolePrefix, FeaturesConfig.joinCheckActions());
     }
 
@@ -158,8 +162,11 @@ public class ServerTweaksPacket {
                         packet.kits, packet.roles,
                         packet.mutes, FeaturesConfig.serverSeen, packet.log, packet.hidePing, packet.sortTab,
                         packet.rolePrefix, packet.checkActions, false);
-                FeaturesConfig.serverInvView = new ArrayList<>(packet.inventory);
-                FeaturesConfig.serverTweaksPromptRules = packet.openRules && !packet.rules.isEmpty();
+                if (!packet.inventory.isEmpty()) {
+                    FeaturesConfig.serverInvView = new ArrayList<>(packet.inventory);
+                }
+                FeaturesConfig.serverTweaksPromptRules = packet.enabled && !packet.rules.isEmpty()
+                        && (packet.openRules || FeaturesConfig.serverTweaksPromptRules);
             }
         });
         context.setPacketHandled(true);

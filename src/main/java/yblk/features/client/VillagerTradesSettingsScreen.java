@@ -38,7 +38,7 @@ import java.util.List;
 
 /** A trade window: pick a profession, forbid offers, or add one. */
 public class VillagerTradesSettingsScreen extends BaseSettingsScreen {
-    private static final int PANEL = 0xFF16161C;
+    private static final int PANEL = yblk.features.client.ui.UiFrames.tint(0xFF121218, VillagerTradesSettingsScreen.ACCENT, 8);
     private static final int ACCENT = 0xFF3FA86A;
     private static final int ROW = 22;
     private static final int CHECK = 9;

@@ -25,7 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class PortalLockSettingsScreen extends BaseSettingsScreen {
-    private static final int PANEL = 0xFF16161C;
+    private static final int PANEL = yblk.features.client.ui.UiFrames.tint(0xFF121218, PortalLockSettingsScreen.ACCENT, 8);
     private static final int ACCENT = 0xFF7A4CC8;
     private static final int ROW = 16;
     private static final int CHECK = 9;
@@ -43,9 +43,10 @@ public class PortalLockSettingsScreen extends BaseSettingsScreen {
     private int panelBottom;
     private int listTop;
     private int listBottom;
+    private final yblk.features.client.ui.ScrollMotion wheelMotion = new yblk.features.client.ui.ScrollMotion();
     private int scroll;
     private int maxScroll;
-    private int dimY;
+    private int dimY, dimensionRows;
     private List<RegistrySuggest.Row> dims = List.of();
 
     public PortalLockSettingsScreen(Screen parent) {
@@ -65,7 +66,7 @@ public class PortalLockSettingsScreen extends BaseSettingsScreen {
         int inner = panelR - panelL - 24;
         int x = panelL + 12;
 
-        messageBox = field(x, panelTop + 72, inner, FeaturesConfig.portalMessage,
+        messageBox = field(x, panelTop + 70, inner, FeaturesConfig.portalMessage,
                 "screen." + Features.MODID + ".portal_lock.message", value -> {
                     if (!value.equals(FeaturesConfig.portalMessage)) {
                         FeaturesConfig.setPortalMessage(value);
@@ -74,13 +75,14 @@ public class PortalLockSettingsScreen extends BaseSettingsScreen {
                 });
         addRenderableWidget(messageBox);
 
-        dimensionBox = field(x, panelTop + 92, inner, "",
+        dimensionBox = field(x, panelTop + 87, inner, "",
                 "screen." + Features.MODID + ".portal_lock.search", null);
         addRenderableWidget(dimensionBox);
-        dimY = panelTop + 108;
+        dimY = panelTop + 103;
+        dimensionRows = Mth.clamp((panelBottom - dimY - 43) / DimensionPick.ROW, 1, 4);
 
         int addW = font.width(Component.translatable("screen." + Features.MODID + ".portal_lock.add")) + 12;
-        int rowY = dimY + DimensionPick.ROW * 4 + 2;
+        int rowY = dimY + DimensionPick.ROW * dimensionRows + 2;
         modeButton = darkButton(x, rowY, 92, 14, modeLabel(), this::cycleMode);
         modeButton.active = canEdit;
         addRenderableWidget(modeButton);
@@ -94,7 +96,7 @@ public class PortalLockSettingsScreen extends BaseSettingsScreen {
         addRenderableWidget(add);
 
         listTop = rowY + 18;
-        listBottom = Math.max(listTop + 24, panelBottom - 4);
+        listBottom = panelBottom - 2;
         addRenderableWidget(darkButton(width / 2 - 45, height - 6 - btnH, 90, btnH,
                 Component.translatable("gui.done"), this::onClose));
     }
@@ -136,6 +138,7 @@ public class PortalLockSettingsScreen extends BaseSettingsScreen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        scroll = wheelMotion.update(scroll, maxScroll);
         hits.clear();
         if (modeButton != null) {
             String modeKey = switch (mode) {
@@ -160,8 +163,9 @@ public class PortalLockSettingsScreen extends BaseSettingsScreen {
         String hintKey = canEdit
                 ? "screen." + Features.MODID + ".portal_lock.hint"
                 : "screen." + Features.MODID + ".portal_lock.locked";
-        HintLines.draw(graphics, font, Component.translatable(hintKey), x, panelTop + 4, panelR - panelL - 24,
-                canEdit ? 0x808088 : 0xE05050, 2);
+        graphics.fill(x-4,panelTop+3,panelR-8,panelTop+26,yblk.features.client.ui.UiFrames.tint(PANEL,ACCENT,12));
+        HintLines.draw(graphics, font, Component.translatable(hintKey), x, panelTop + 5, panelR - panelL - 24,
+                canEdit ? 0xFFD8D5DF : 0xE05050, 2);
 
         Checks.box(graphics, x, panelTop + 30, CHECK, FeaturesConfig.portalOpBypass, ACCENT);
         graphics.drawString(font, Component.translatable("screen." + Features.MODID + ".portal_lock.op_bypass"),
@@ -173,7 +177,7 @@ public class PortalLockSettingsScreen extends BaseSettingsScreen {
         tipKey(x, panelTop + 44, panelR - 12 - x, 14, "screen." + Features.MODID + ".portal_lock.creation");
         graphics.drawString(font, Component.translatable("screen." + Features.MODID + ".portal_lock.message"),
                 x, panelTop + 60, 0xC8C8D0, false);
-        dims = DimensionPick.visible(dimensionBox.getValue(), 4);
+        dims = DimensionPick.visible(dimensionBox.getValue(), dimensionRows);
         DimensionPick.draw(graphics, font, dims, dimensionBox.getValue().trim(), x, dimY, panelR - 12 - x);
 
         graphics.enableScissor(panelL + 4, listTop, panelR - 4, listBottom);
@@ -285,7 +289,7 @@ public class PortalLockSettingsScreen extends BaseSettingsScreen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (mouseY >= listTop && mouseY < listBottom) {
-            scroll = Mth.clamp(scroll - (int) (delta * ROW), 0, maxScroll);
+            wheelMotion.wheel(scroll, -delta * ROW, maxScroll);
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, delta);

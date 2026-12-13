@@ -38,13 +38,12 @@ public class ServerActionPacket {
             }
             String line = packet.line.trim();
             if (line.startsWith("kit-set ") || line.startsWith("kit-del ")) {
-                if (Restrictions.canEdit(sender)) {
-                    String[] all = line.split(" ");
-                    if (line.startsWith("kit-del ") && all.length >= 2) {
-                        ServerTweaks.deleteKit(all[1]);
-                    } else if (all.length >= 4) {
-                        ServerTweaks.saveKitItems(all[1], all[2], all, 3);
-                    }
+                if (!Restrictions.canEdit(sender)) return;
+                String[] all = line.split(" ");
+                if (line.startsWith("kit-del ") && all.length >= 2) {
+                    ServerTweaks.deleteKit(all[1]);
+                } else if (all.length >= 4) {
+                    ServerTweaks.saveKitItems(all[1], all[2], all, 3);
                 }
                 ModNetwork.CHANNEL.send(PacketDistributor.ALL.noArg(), ServerTweaksPacket.current(false));
                 return;
@@ -82,7 +81,7 @@ public class ServerActionPacket {
             } else if (action.equals("kick") && (op || ServerTweaks.allows(sender, "kick")) && parts.length >= 2) {
                 ServerPlayer target = sender.server.getPlayerList().getPlayerByName(parts[1]);
                 if (target != null) {
-                    ServerTweaks.kick(target, parts.length >= 3 ? line.substring(line.indexOf(parts[2])) : "");
+                    ServerTweaks.kick(target, parts.length >= 3 ? line.split(" ", 3)[2] : "");
                 }
             } else if (action.equals("ban") && op) {
                 String[] ban = line.split(" ", 4);
@@ -95,7 +94,7 @@ public class ServerActionPacket {
                             minutes = Integer.parseInt(ban[2]);
                             why = ban.length >= 4 ? ban[3] : "";
                         } catch (NumberFormatException ignored) {
-                            why = line.substring(line.indexOf(ban[2]));
+                            why = line.split(" ", 3)[2];
                         }
                     }
                     if (target != null) {
@@ -118,7 +117,8 @@ public class ServerActionPacket {
                     ServerTweaks.togglePerm(target, parts[2]);
                 }
             } else if (action.equals("inv") && (op || ServerTweaks.allows(sender, "inventory")) && parts.length >= 2) {
-                ServerTweaks.view(sender.server, parts[1]);
+                ModNetwork.sendToPlayer(sender, ServerTweaksPacket.snapshot(false, ServerTweaks.view(sender.server, parts[1])));
+                return;
             } else if (action.equals("set") && (op || ServerTweaks.allows(sender, "inventory")) && parts.length >= 5) {
                 int count = 1;
                 try {
@@ -127,6 +127,8 @@ public class ServerActionPacket {
                     count = 1;
                 }
                 ServerTweaks.setStack(sender.server, parts[1], parts[2], parts[3], count);
+                ModNetwork.sendToPlayer(sender, ServerTweaksPacket.snapshot(false, ServerTweaks.view(sender.server, parts[1])));
+                return;
             } else if (action.equals("tp") && (op || ServerTweaks.allows(sender, "teleport")) && parts.length >= 2) {
                 ServerTweaks.teleportTo(sender, parts[1]);
             } else if (action.equals("vanish") && (op || ServerTweaks.allows(sender, "vanish"))) {

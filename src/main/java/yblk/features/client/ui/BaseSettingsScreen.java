@@ -210,6 +210,24 @@ public abstract class BaseSettingsScreen extends Screen {
         return height - bottomPad - buttonH;
     }
 
+    protected int page;
+    public void initialPage(int index) { page = index; }
+    protected void pageChanged() { }
+    protected void pages(int left, int right, int top, String keys) {
+        String[] ids = keys.split(" ");
+        for (int i=0;i<ids.length;i++) {
+            int index=i;
+            int x=left+(right-left)*i/ids.length;
+            int w=left+(right-left)*(i+1)/ids.length-x;
+            addRenderableWidget(darkButton(x,top,w-2,16,Component.translatable("screen.features.ui."+ids[i]),()->{
+                if (page == index) return;
+                page = index;
+                setFocused(null);
+                pageChanged();
+            }).tab(null,()->page==index));
+        }
+    }
+
     protected abstract int buttonAccent();
 
     protected abstract int buttonHover();

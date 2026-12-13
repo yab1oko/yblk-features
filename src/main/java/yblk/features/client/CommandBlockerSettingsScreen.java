@@ -24,7 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class CommandBlockerSettingsScreen extends BaseSettingsScreen {
-    private static final int PANEL = 0xFF16161C;
+    private static final int PANEL = yblk.features.client.ui.UiFrames.tint(0xFF121218, CommandBlockerSettingsScreen.ACCENT, 8);
     private static final int ACCENT = 0xFFC96060;
     private static final int ROW = 16;
 
@@ -40,6 +40,7 @@ public class CommandBlockerSettingsScreen extends BaseSettingsScreen {
     private int panelBottom;
     private int listTop;
     private int listBottom;
+    private final yblk.features.client.ui.ScrollMotion wheelMotion = new yblk.features.client.ui.ScrollMotion();
     private int scroll;
     private int maxScroll;
 
@@ -107,6 +108,7 @@ public class CommandBlockerSettingsScreen extends BaseSettingsScreen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        scroll = wheelMotion.update(scroll, maxScroll);
         hits.clear();
         List<CommandRules.Rule> rules = CommandRules.compile();
         List<String> suggestions = commandSuggestions();
@@ -123,8 +125,9 @@ public class CommandBlockerSettingsScreen extends BaseSettingsScreen {
         String hint = canEdit
                 ? "screen." + Features.MODID + ".command_blocker.hint"
                 : "screen." + Features.MODID + ".command_blocker.locked";
-        HintLines.draw(graphics, font, Component.translatable(hint), x, panelTop + 4, panelR - panelL - 24,
-                canEdit ? 0x808088 : 0xE05050, 3);
+        graphics.fill(x-4,panelTop+3,panelR-8,panelTop+34,yblk.features.client.ui.UiFrames.tint(PANEL,ACCENT,12));
+        HintLines.draw(graphics, font, Component.translatable(hint), x, panelTop + 5, panelR - panelL - 24,
+                canEdit ? 0xFFD8D5DF : 0xE05050, 3);
         graphics.drawString(font, Component.translatable("screen." + Features.MODID + ".command_blocker.message"),
                 x, panelTop + 36, 0xC8C8D0, false);
         tipKey(x, panelTop + 34, panelR - 12 - x, 14, "screen." + Features.MODID + ".command_blocker.message");
@@ -320,7 +323,7 @@ public class CommandBlockerSettingsScreen extends BaseSettingsScreen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (mouseY >= listTop && mouseY < listBottom) {
-            scroll = Mth.clamp(scroll - (int) (delta * ROW), 0, maxScroll);
+            wheelMotion.wheel(scroll, -delta * ROW, maxScroll);
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, delta);

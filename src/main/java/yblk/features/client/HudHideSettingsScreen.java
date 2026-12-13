@@ -21,7 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class HudHideSettingsScreen extends BaseSettingsScreen {
-        private static final int PANEL = 0xFF16161C;
+        private static final int PANEL = yblk.features.client.ui.UiFrames.tint(0xFF121218, HudHideSettingsScreen.ACCENT, 8);
     private static final int ACCENT = 0xFFE05050;
     private static final int CHECK = 9;
     private static final int ROW = 15;
@@ -29,6 +29,7 @@ public class HudHideSettingsScreen extends BaseSettingsScreen {
     private static final int PANEL_W = 340;
 
     private final List<Hit> hits = new ArrayList<>();
+    private final yblk.features.client.ui.ScrollMotion wheelMotion = new yblk.features.client.ui.ScrollMotion();
     private int scroll;
     private int maxScroll;
     private int panelL;
@@ -54,8 +55,9 @@ public class HudHideSettingsScreen extends BaseSettingsScreen {
         panelL = (width - Math.min(PANEL_W, width - 16)) / 2;
         panelR = width - panelL;
         panelTop = 22;
+        pages(panelL+8,panelR-6,panelTop+5,"hud style events");
         panelBottom = height - bottomPad - btnH - 6;
-        contentTop = panelTop + 8;
+        contentTop = panelTop + 29;
 
         contentH = measureContentHeight();
         maxScroll = Math.max(0, contentH - Math.max(1, panelBottom - contentTop - 4));
@@ -67,21 +69,34 @@ public class HudHideSettingsScreen extends BaseSettingsScreen {
                 Component.translatable("gui.done"), this::onClose));
     }
 
+    @Override
+    protected void pageChanged() {
+        scroll = 0;
+        wheelMotion.snap(0);
+        hits.clear();
+    }
+
     private int measureContentHeight() {
         int y = 0;
         if (!canEdit) {
             y += 18;
         }
-        y += 12; // hide section
-        y += HudElement.values().length * ROW;
-        y += 6 + 12 + CHOICE_H + 6; // style
-        y += 4 + 12 + 12; // show-on-change section + hint
-        for (HudElement element : HudElement.values()) {
-            if (element.supportsShowOnChange()) {
-                y += ROW;
+        if (page == 0) {
+            y += 12; // hide section
+            y += HudElement.values().length * ROW;
+        }
+        if (page == 1) {
+            y += 6 + 12 + CHOICE_H + 6; // style
+        }
+        if (page == 2) {
+            y += 4 + 12 + 12; // show-on-change section + hint
+            for (HudElement element : HudElement.values()) {
+                if (element.supportsShowOnChange()) {
+                    y += ROW;
+                }
             }
         }
-        if (canSeeAdminLock()) {
+        if (page == 1 && canSeeAdminLock()) {
             y += 8 + 12 + ROW; // admin
         }
         y += 6;
@@ -94,6 +109,7 @@ public class HudHideSettingsScreen extends BaseSettingsScreen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        scroll = wheelMotion.update(scroll, maxScroll);
         hits.clear();
         contentH = measureContentHeight();
         maxScroll = Math.max(0, contentH - Math.max(1, panelBottom - contentTop - 4));
@@ -103,7 +119,7 @@ public class HudHideSettingsScreen extends BaseSettingsScreen {
         graphics.drawCenteredString(font, title, width / 2, 6, 0xF0F0F0);
 
         UiFrames.panel(graphics, panelL, panelTop, panelR - panelL, panelBottom - panelTop, PANEL, ACCENT);
-        ScrollPanel.begin(graphics, panelL, panelTop, panelR, panelBottom);
+        ScrollPanel.begin(graphics, panelL, contentTop - 5, panelR, panelBottom);
 
         int x = panelL + 12;
         int right = panelR - 12;
@@ -116,48 +132,54 @@ public class HudHideSettingsScreen extends BaseSettingsScreen {
             y += 18;
         }
 
-        y = drawSection(graphics, x, y, "screen." + Features.MODID + ".hud_hide.hide");
-        for (HudElement element : HudElement.values()) {
-            boolean hidden = FeaturesConfig.isHudElementHidden(element);
-            dirtyDot(graphics, x - 6, y + 4, hidden);
-            y = drawCheckRow(graphics, x, y, mouseX, mouseY, hidden,
-                    () -> {
-                        if (canEdit) {
-                            FeaturesConfig.setHudElementHidden(element, !hidden);
-                        }
-                    },
-                    element.langKey(), canEdit);
-        }
-
-        y += 6;
-        y = drawSection(graphics, x, y, "screen." + Features.MODID + ".hud_hide.style");
-        dirtyDot(graphics, x - 6, y + 4, FeaturesConfig.hudHideStyle != HudHideStyle.FADE);
-        y = drawStyleRow(graphics, x, right, y, mouseX, mouseY);
-
-        y += 4;
-        y = drawSection(graphics, x, y, "screen." + Features.MODID + ".hud_hide.show_on_change");
-        String hintKey = FeaturesConfig.hudHideStyle == HudHideStyle.SLIDE
-                ? "screen." + Features.MODID + ".hud_hide.show_on_change.hint_slide"
-                : "screen." + Features.MODID + ".hud_hide.show_on_change.hint";
-        graphics.drawString(font, Component.translatable(hintKey), x, y, 0x808088, false);
-        y += 12;
-        for (HudElement element : HudElement.values()) {
-            if (!element.supportsShowOnChange()) {
-                continue;
+        if (page == 0) {
+            y = drawSection(graphics, x, y, "screen." + Features.MODID + ".hud_hide.hide");
+            for (HudElement element : HudElement.values()) {
+                boolean hidden = FeaturesConfig.isHudElementHidden(element);
+                dirtyDot(graphics, x - 6, y + 4, hidden);
+                y = drawCheckRow(graphics, x, y, mouseX, mouseY, hidden,
+                        () -> {
+                            if (canEdit) {
+                                FeaturesConfig.setHudElementHidden(element, !hidden);
+                            }
+                        },
+                        element.langKey(), canEdit);
             }
-            boolean on = FeaturesConfig.isHudShowOnChange(element);
-            boolean enabledRow = canEdit && FeaturesConfig.isHudElementHidden(element);
-            dirtyDot(graphics, x - 6, y + 4, !on);
-            y = drawCheckRow(graphics, x, y, mouseX, mouseY, on,
-                    () -> {
-                        if (enabledRow) {
-                            FeaturesConfig.setHudShowOnChange(element, !on);
-                        }
-                    },
-                    element.showOnChangeLangKey(), enabledRow);
-        }
 
-        if (canSeeAdminLock()) {
+        }
+        if (page == 1) {
+            y += 6;
+            y = drawSection(graphics, x, y, "screen." + Features.MODID + ".hud_hide.style");
+            dirtyDot(graphics, x - 6, y + 4, FeaturesConfig.hudHideStyle != HudHideStyle.FADE);
+            y = drawStyleRow(graphics, x, right, y, mouseX, mouseY);
+
+        }
+        if (page == 2) {
+            y += 4;
+            y = drawSection(graphics, x, y, "screen." + Features.MODID + ".hud_hide.show_on_change");
+            String hintKey = FeaturesConfig.hudHideStyle == HudHideStyle.SLIDE
+                    ? "screen." + Features.MODID + ".hud_hide.show_on_change.hint_slide"
+                    : "screen." + Features.MODID + ".hud_hide.show_on_change.hint";
+            graphics.drawString(font, Component.translatable(hintKey), x, y, 0x808088, false);
+            y += 12;
+            for (HudElement element : HudElement.values()) {
+                if (!element.supportsShowOnChange()) {
+                    continue;
+                }
+                boolean on = FeaturesConfig.isHudShowOnChange(element);
+                boolean enabledRow = canEdit && FeaturesConfig.isHudElementHidden(element);
+                dirtyDot(graphics, x - 6, y + 4, !on);
+                y = drawCheckRow(graphics, x, y, mouseX, mouseY, on,
+                        () -> {
+                            if (enabledRow) {
+                                FeaturesConfig.setHudShowOnChange(element, !on);
+                            }
+                        },
+                        element.showOnChangeLangKey(), enabledRow);
+            }
+
+        }
+        if (page == 1 && canSeeAdminLock()) {
             y += 8;
             y = drawSection(graphics, x, y, "screen." + Features.MODID + ".hud_hide.admin");
             dirtyDot(graphics, x - 6, y + 4, FeaturesConfig.hudHideAdminLocked);
@@ -172,13 +194,13 @@ public class HudHideSettingsScreen extends BaseSettingsScreen {
                     true);
         }
 
-        ScrollPanel.end(graphics, panelR, panelTop, panelBottom, scroll, maxScroll, ACCENT, v -> scroll = v);
+        ScrollPanel.end(graphics, panelR, contentTop - 3, panelBottom, scroll, maxScroll, ACCENT, v -> scroll = v);
 
         super.render(graphics, mouseX, mouseY, partialTick);
     }
 
     private int drawSection(GuiGraphics g, int x, int y, String key) {
-        return SectionHeader.draw(g, font, x, y, Component.translatable(key));
+        return SectionHeader.colored(g, font, x, y, Component.translatable(key),12,ACCENT);
     }
 
     private int drawStyleRow(GuiGraphics g, int left, int right, int y, int mx, int my) {
@@ -190,12 +212,7 @@ public class HudHideSettingsScreen extends BaseSettingsScreen {
             boolean active = FeaturesConfig.hudHideStyle == style;
             boolean hover = canEdit && insidePanel(mx, my)
                     && mx >= x && mx < x + w && my >= y && my < y + CHOICE_H;
-            g.fill(x, y, x + w, y + CHOICE_H, active ? 0xFF3A2020 : (hover ? 0xFF2A2A32 : 0xFF1A1A22));
-            if (active) {
-                g.fill(x, y + CHOICE_H - 2, x + w, y + CHOICE_H, ACCENT);
-            }
-            g.drawCenteredString(font, Component.translatable(style.langKey()),
-                    x + w / 2, y + (CHOICE_H - 8) / 2, active ? 0xF0F0F0 : 0x9A9AA8);
+            yblk.features.client.ui.UiFrames.chip(g,font,x,y,w,CHOICE_H,Component.translatable(style.langKey()),active,hover,0,ACCENT);
             tipKey(x, y, w, CHOICE_H, style.langKey());
             if (canEdit) {
                 hits.add(new Hit(x, y, w, CHOICE_H, () -> FeaturesConfig.setHudHideStyle(style)));
@@ -225,7 +242,7 @@ public class HudHideSettingsScreen extends BaseSettingsScreen {
     }
 
     private boolean insidePanel(double mx, double my) {
-        return mx >= panelL && mx < panelR && my >= panelTop && my < panelBottom;
+        return mx >= panelL && mx < panelR && my >= contentTop - 3 && my < panelBottom;
     }
 
     @Override
@@ -249,7 +266,7 @@ public class HudHideSettingsScreen extends BaseSettingsScreen {
         if (maxScroll <= 0) {
             return super.mouseScrolled(mouseX, mouseY, delta);
         }
-        scroll = Mth.clamp(scroll - (int) Math.signum(delta) * 16, 0, maxScroll);
+        wheelMotion.wheel(scroll, -delta * 16, maxScroll);
         return true;
     }
 

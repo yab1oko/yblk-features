@@ -21,7 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class LocalChatSettingsScreen extends BaseSettingsScreen {
-    private static final int PANEL = 0xFF16161C;
+    private static final int PANEL = yblk.features.client.ui.UiFrames.tint(0xFF121218, LocalChatSettingsScreen.ACCENT, 8);
     private static final int ACCENT = 0xFF4A9EBF;
     private static final int CHECK = 9;
     private static final int ROW = 16;
@@ -129,15 +129,13 @@ public class LocalChatSettingsScreen extends BaseSettingsScreen {
                         : "screen." + Features.MODID + ".local_chat.bypass.off",
                 canEdit);
 
-        graphics.drawString(font,
-                Component.translatable("screen." + Features.MODID + ".local_chat.bypass.hint"),
-                x, y, 0x606068, false);
+        yblk.features.client.ui.HintLines.draw(graphics,font,Component.translatable("screen.features.local_chat.bypass.hint"),x,y,panelR-x-10,0xFFAABAC4,2);
 
         super.render(graphics, mouseX, mouseY, partialTick);
     }
 
     private int drawSection(GuiGraphics g, int x, int y, String key) {
-        return SectionHeader.draw(g, font, x, y, Component.translatable(key));
+        return SectionHeader.colored(g, font, x, y, Component.translatable(key),12,ACCENT);
     }
 
     private int drawCheckRow(GuiGraphics g, int x, int y, int mx, int my, boolean on,

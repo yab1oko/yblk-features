@@ -118,10 +118,28 @@ public class WetnessConfigPacket {
                 apply(packet);
                 ModNetwork.CHANNEL.send(PacketDistributor.ALL.noArg(), current());
             } else {
-                DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> apply(packet));
+                DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> applyClient(packet));
             }
         });
         context.setPacketHandled(true);
+    }
+
+    // A server snapshot is session state. Writing the common spec here would trigger
+    // a file reload and replace unrelated server settings with the client's defaults.
+    private static void applyClient(WetnessConfigPacket packet) {
+        FeaturesConfig.wetnessEnabled = packet.enabled;
+        FeaturesConfig.wetnessRainRate = packet.rainRate;
+        FeaturesConfig.wetnessDryRate = packet.dryRate;
+        FeaturesConfig.wetnessWaterEnterBare = packet.waterEnterBare;
+        FeaturesConfig.wetnessWaterEnterFull = packet.waterEnterFull;
+        FeaturesConfig.wetnessWaterRateBare = packet.waterRateBare;
+        FeaturesConfig.wetnessWaterRateFull = packet.waterRateFull;
+        FeaturesConfig.wetnessHeatTorch = packet.heatTorch;
+        FeaturesConfig.wetnessHeatFire = packet.heatFire;
+        FeaturesConfig.wetnessHeatLava = packet.heatLava;
+        FeaturesConfig.wetnessHeatRadius = packet.heatRadius;
+        FeaturesConfig.wetnessFreezeSeconds = packet.freezeSeconds;
+        FeaturesConfig.wetnessArmorSlow = packet.armorSlow;
     }
 
     private static void apply(WetnessConfigPacket packet) {

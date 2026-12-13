@@ -1,5 +1,6 @@
 package yblk.features.client;
 
+import yblk.features.client.ui.DarkButton.Symbol;
 import net.minecraft.client.gui.GuiGraphics;
 import yblk.features.network.ServerIconPacket;
 import yblk.features.server.LegacyText;
@@ -38,14 +39,23 @@ import java.util.List;
 
 /** Tabbed Server Tweaks menu. Text is kept until Save; checks and actions send immediately. */
 public class ServerTweaksSettingsScreen extends BaseSettingsScreen {
-    private static final int PANEL = 0xFF16161C;
+    private static final int PANEL = yblk.features.client.ui.UiFrames.tint(0xFF121218, ServerTweaksSettingsScreen.ACCENT, 8);
     private static final int ACCENT = 0xFF8E6BBF;
     private static final String[] TABS = {"general", "tab", "kits", "roles", "moderation", "inventory", "checks", "log"};
     private static final String[] PERMS = {"mute", "kick", "freeze", "inventory", "teleport", "vanish"};
 
     private final List<Hit> hits = new ArrayList<>();
+    private static final Symbol[] TAB_ICONS = {
+        Symbol.GENERAL, Symbol.LIST,
+        Symbol.KIT, Symbol.USER,
+        Symbol.MOD, Symbol.GRID,
+        Symbol.SHIELD, Symbol.BOOK
+    };
     private int tab;
-    private int scroll;
+    @Override public void initialPage(int index) { tab = index; }
+    private int scroll, maxScroll, maxInventory;
+    private final yblk.features.client.ui.ScrollMotion listMotion = new yblk.features.client.ui.ScrollMotion();
+    private final yblk.features.client.ui.ScrollMotion inventoryMotion = new yblk.features.client.ui.ScrollMotion();
     private int panelL;
     private int panelR;
     private int panelTop;
@@ -89,18 +99,19 @@ public class ServerTweaksSettingsScreen extends BaseSettingsScreen {
         int panelW = Math.min(520, width - 16);
         panelL = (width - panelW) / 2;
         panelR = panelL + panelW;
-        panelTop = 22;
-        panelBottom = height - 32;
+        panelTop = 19;
+        panelBottom = height - 30;
         int x = panelL + 8;
         int w = (panelR - panelL - 16) / 4;
         for (int i = 0; i < TABS.length; i++) {
             int col = i % 4;
             int row = i / 4;
             int index = i;
-            addRenderableWidget(darkButton(x + col * w, panelTop + 4 + row * 16, w - 2, 14,
-                    Component.translatable("screen." + Features.MODID + ".server_tweaks.tab." + TABS[i]), () -> select(index)));
+            addRenderableWidget(new yblk.features.client.ui.DarkButton(font, x + col*w, panelTop + 4 + row*17, w-2, 15,
+                    tr("tab." + TABS[i]), () -> select(index),
+                    ACCENT, 0xFF503B68).tab(TAB_ICONS[i], () -> tab == index));
         }
-        int y = panelTop + 40;
+        int y = panelTop + 53;
         int fieldW = panelR - panelL - 24;
         if (tab == 0) {
             if (motdText == null) {
@@ -108,9 +119,10 @@ public class ServerTweaksSettingsScreen extends BaseSettingsScreen {
                 motdText = lines[0];
                 motdText2 = lines.length > 1 ? lines[1] : "";
             }
-            int field = Math.min(fieldW, 250);
-            motd = line(panelL + 12, y, field, motdText, "server_tweaks.motd");
-            motd2 = line(panelL + 12, y + 16, field, motdText2, "server_tweaks.motd2");
+            int field = fieldW - 92;
+            if (fieldW >= 394) field -= 145;
+            motd = line(panelL + 104, y, field, motdText, "server_tweaks.motd");
+            motd2 = line(panelL + 104, y + 16, field, motdText2, "server_tweaks.motd2");
             motd.setResponder(v -> {
                 motdText = v;
                 markDirty();
@@ -119,16 +131,16 @@ public class ServerTweaksSettingsScreen extends BaseSettingsScreen {
                 motdText2 = v;
                 markDirty();
             });
-            join = line(panelL + 12, y + 32, field, FeaturesConfig.serverJoin, "server_tweaks.join");
-            leave = line(panelL + 12, y + 48, field, FeaturesConfig.serverLeave, "server_tweaks.leave");
-            welcome = line(panelL + 12, y + 64, field, FeaturesConfig.serverWelcome, "server_tweaks.welcome");
-            sub = line(panelL + 12, y + 80, field, FeaturesConfig.serverWelcomeSub, "server_tweaks.welcome_sub");
-            rules = line(panelL + 12, y + 96, field, String.join(" | ", FeaturesConfig.serverRules), "server_tweaks.rules");
-            addRenderableWidget(darkButton(panelL + 12, y + 116, 88, 16,
+            join = line(panelL + 104, y + 32, field, FeaturesConfig.serverJoin, "server_tweaks.join");
+            leave = line(panelL + 104, y + 48, field, FeaturesConfig.serverLeave, "server_tweaks.leave");
+            welcome = line(panelL + 104, y + 64, field, FeaturesConfig.serverWelcome, "server_tweaks.welcome");
+            sub = line(panelL + 104, y + 80, field, FeaturesConfig.serverWelcomeSub, "server_tweaks.welcome_sub");
+            rules = line(panelL + 104, y + 96, field, String.join(" | ", FeaturesConfig.serverRules), "server_tweaks.rules");
+            addRenderableWidget(darkButton(panelL + 12, y + 114, 88, 15,
                     Component.translatable("screen." + Features.MODID + ".server_tweaks.icon"), this::pickIcon));
         } else if (tab == 1) {
-            header = line(panelL + 12, y, fieldW, FeaturesConfig.serverTabHeader, "server_tweaks.header");
-            footer = line(panelL + 12, y + 20, fieldW, FeaturesConfig.serverTabFooter, "server_tweaks.footer");
+            header = line(panelL + 104, y, fieldW - 92, FeaturesConfig.serverTabHeader, "server_tweaks.header");
+            footer = line(panelL + 104, y + 20, fieldW - 92, FeaturesConfig.serverTabFooter, "server_tweaks.footer");
         } else if (tab == 2) {
             if (starterText == null) {
                 starterText = FeaturesConfig.serverStarterKit;
@@ -160,15 +172,23 @@ public class ServerTweaksSettingsScreen extends BaseSettingsScreen {
                         act("inv " + selectedName);
                     }));
         }
-        addRenderableWidget(darkButton(width / 2 - 96, height - 26, 90, 18,
+        if (canEdit && (tab <= 2 || tab == 6)) addRenderableWidget(darkButton(width / 2 - 96, height - 26, 90, 18,
                 Component.translatable("screen." + Features.MODID + ".reset_section"), this::resetTab));
         addRenderableWidget(darkButton(width / 2 + 6, height - 26, 90, 18,
                 Component.translatable("gui.done"), this::saveAndClose));
     }
 
+    private Component tr(String id) { return Component.translatable("screen.features.server_tweaks."+id); }
+
     private void select(int next) {
+        if (next == tab) return;
         commit();
         clearDirty();
+        motd = motd2 = join = leave = welcome = sub = rules = header = footer = starter = null;
+        listMotion.snap(0);
+        inventoryMotion.snap(0);
+        maxScroll = maxInventory = invScroll = 0;
+        hits.clear();
         tab = next;
         scroll = 0;
         if (minecraft != null) {
@@ -246,6 +266,7 @@ public class ServerTweaksSettingsScreen extends BaseSettingsScreen {
     }
 
     private String joinedMotd() {
+        if (motdText == null) return FeaturesConfig.serverMotd;
         String first = motdText == null ? "" : motdText.trim();
         String second = motdText2 == null ? "" : motdText2.trim();
         return second.isEmpty() ? first : first + "\n" + second;
@@ -338,23 +359,38 @@ public class ServerTweaksSettingsScreen extends BaseSettingsScreen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         hits.clear();
+        scroll = listMotion.update(scroll, maxScroll);
+        invScroll = inventoryMotion.update(invScroll, maxInventory);
         renderBackground(graphics);
         graphics.drawCenteredString(font, title, width / 2, 6, 0xF0F0F0);
         graphics.fill(panelL, panelTop, panelR, panelBottom, PANEL);
         FeaturesScreen.drawGradientBorder(graphics, panelL, panelTop, panelR - panelL, panelBottom - panelTop, ACCENT, 0xFF0A0A0E);
-        int y = panelTop + 58;
+        int y = panelTop + 53;
+        int left = panelL + 12;
+        String guide = tr("help." + TABS[tab]).getString();
+        graphics.drawString(font, font.plainSubstrByWidth(guide,panelR-left-8),left,y-12,0xE2C8FF,false);
         if (tab == 0) {
+            String[] keys = {"first","second","enter","exit","title","subtitle","rules"};
+            for (int i=0;i<keys.length;i++)
+                graphics.drawString(font,tr("label."+keys[i]),left,y+i*16+3,0xD4D4DB,false);
             check(graphics, panelL + 108, y + 116, FeaturesConfig.serverTweaksEnabled, "server_tweaks.enabled",
                     () -> FeaturesConfig.setServerTweaksEnabled(!FeaturesConfig.serverTweaksEnabled));
-            String second = motdText2 == null ? "" : motdText2;
-            graphics.drawString(font, Component.translatable("screen." + Features.MODID + ".server_tweaks.preview"),
-                    panelL + 274, y - 16, 0x9A9AA4, false);
-            graphics.drawString(font, LegacyText.parse(motdText == null ? "" : motdText), panelL + 274, y, 0xFFFFFF, false);
-            graphics.drawString(font, LegacyText.parse(second), panelL + 274, y + 12, 0xFFFFFF, false);
-            tip(panelL + 12, y - 18, 250, 32, Component.translatable("screen." + Features.MODID + ".server_tweaks.motd.tip"));
+            int preview = motd.getX() + motd.getWidth()+9;
+            if (panelR-preview >= 128) {
+                graphics.fill(preview,y,panelR-10,y+109,0xFF101016);
+                graphics.drawString(font,tr("preview"),preview+5,y+6,0xD5BBEF,false);
+                graphics.enableScissor(preview+4,y,panelR-14,y+109);
+                graphics.drawString(font,LegacyText.parse(motd.getValue()),preview+5,y+24,0xFFFFFF,false);
+                graphics.drawString(font,LegacyText.parse(motd2.getValue()),preview+5,y+36,0xFFFFFF,false);
+                graphics.drawString(font,tr("label.title"),preview+5,y+58,0xD5BBEF,false);
+                graphics.drawString(font,LegacyText.parse(welcome.getValue()),preview+5,y+74,0xFFFFFF,false);
+                graphics.drawString(font,LegacyText.parse(sub.getValue()),preview+5,y+87,0xBBBBBB,false);
+                graphics.disableScissor();
+            }
+            tip(motd.getX(), y, motd.getWidth(), 30, tr("motd.tip"));
         } else if (tab == 1) {
-            graphics.drawString(font, Component.translatable("screen." + Features.MODID + ".server_tweaks.tab_hint"),
-                    panelL + 12, y + 28, 0x9A9AA4, false);
+            graphics.drawString(font,tr("label.header"),left,y+3,0xD4D4DB,false);
+            graphics.drawString(font,tr("label.footer"),left,y+23,0xD4D4DB,false);
             check(graphics, panelL + 12, y + 48, FeaturesConfig.serverHidePing, "server_tweaks.hide_ping",
                     () -> FeaturesConfig.serverHidePing = !FeaturesConfig.serverHidePing);
             check(graphics, panelL + 12, y + 66, FeaturesConfig.serverSortTab, "server_tweaks.sort",
@@ -362,7 +398,7 @@ public class ServerTweaksSettingsScreen extends BaseSettingsScreen {
             check(graphics, panelL + 12, y + 84, FeaturesConfig.serverRolePrefix, "server_tweaks.prefix",
                     () -> FeaturesConfig.serverRolePrefix = !FeaturesConfig.serverRolePrefix);
         } else if (tab == 2) {
-            drawKitComposer(graphics, mouseX, mouseY, y + 44);
+            drawKitComposer(graphics, mouseX, mouseY, y + 40);
         } else if (tab == 3) {
             drawRoleList(graphics, mouseX, mouseY, y);
         } else if (tab == 4) {
@@ -374,7 +410,7 @@ public class ServerTweaksSettingsScreen extends BaseSettingsScreen {
             drawLines(graphics, FeaturesConfig.serverMutes, y + 44);
         } else if (tab == 5) {
             drawFaceColumn(graphics, mouseX, mouseY, y, panelBottom - 24, true);
-            drawInventory(graphics, mouseX, mouseY, panelL + 160, y);
+            drawInventory(graphics, mouseX, mouseY, panelL + Math.min(160, panelR-panelL-180), y);
         } else if (tab == 6) {
             drawCheckAction(graphics, mouseX, mouseY, y, FeaturesConfig.serverCheckFly, "server_tweaks.fly", "fly",
                     () -> FeaturesConfig.serverCheckFly = !FeaturesConfig.serverCheckFly);
@@ -422,11 +458,13 @@ public class ServerTweaksSettingsScreen extends BaseSettingsScreen {
         press(graphics, x, top + 24, "server_tweaks.save_kit", mouseX, mouseY, this::saveDraft);
         press(graphics, x + 70, top + 24, "server_tweaks.give", mouseX, mouseY, () -> act("kit " + value(kitName)));
         press(graphics, x + 130, top + 24, "server_tweaks.from_inventory", mouseX, mouseY, this::draftFromInventory);
+        maxScroll = Math.max(0, FeaturesConfig.serverKits.size()*20 - (panelBottom-6-top-44));
+        scroll = Mth.clamp(scroll,0,maxScroll);
         int y = top + 44 - scroll;
         int bottom = panelBottom - 6;
         graphics.enableScissor(panelL + 4, top + 44, panelR - 4, bottom);
         for (String line : FeaturesConfig.serverKits) {
-            if (y + 20 > top + 44 && y < bottom) {
+            if (y >= top + 44 && y + 18 <= bottom) {
                 graphics.drawString(font, font.plainSubstrByWidth(line.split(" ")[0], 72), x, y + 4, 0xF0F0F0, false);
                 drawKitIcons(graphics, line, x + 76, y);
                 String stored = line;
@@ -440,6 +478,7 @@ public class ServerTweaksSettingsScreen extends BaseSettingsScreen {
             y += 20;
         }
         graphics.disableScissor();
+        ScrollBar.draw(graphics,panelR,top+44,bottom,scroll,maxScroll,ACCENT,v->{scroll=v;listMotion.snap(v);});
     }
 
     private void drawKitIcons(GuiGraphics graphics, String line, int x, int y) {
@@ -463,7 +502,7 @@ public class ServerTweaksSettingsScreen extends BaseSettingsScreen {
         int bottom = panelBottom - 6;
         graphics.enableScissor(panelL + 4, top, panelR - 4, bottom);
         for (PlayerInfo info : infos) {
-            if (y + 20 > top && y < bottom) {
+            if (y >= top && y + 18 <= bottom) {
                 String name = info.getProfile().getName();
                 boolean on = name.equals(selectedName);
                 if (on) {
@@ -474,9 +513,9 @@ public class ServerTweaksSettingsScreen extends BaseSettingsScreen {
                 graphics.drawString(font, font.plainSubstrByWidth(roleLabel(info), 52), panelL + 120, y + 5, 0xFFC8B0E0, false);
                 String who = name;
                 press(graphics, panelL + 176, y + 3, "server_tweaks.op", mouseX, mouseY, () -> chooseRole(who, "operator"));
-                press(graphics, panelL + 214, y + 3, "server_tweaks.mod", mouseX, mouseY, () -> chooseRole(who, "moderator"));
-                press(graphics, panelL + 258, y + 3, "server_tweaks.player_role", mouseX, mouseY, () -> chooseRole(who, "player"));
-                press(graphics, panelL + 320, y + 3, "server_tweaks.tp", mouseX, mouseY, () -> {
+                press(graphics, panelL + 209, y + 3, "server_tweaks.mod", mouseX, mouseY, () -> chooseRole(who, "moderator"));
+                press(graphics, panelL + 246, y + 3, "server_tweaks.player_role", mouseX, mouseY, () -> chooseRole(who, "player"));
+                press(graphics, panelL + 298, y + 3, "server_tweaks.tp", mouseX, mouseY, () -> {
                     selectedName = who;
                     act("tp " + who);
                 });
@@ -493,7 +532,7 @@ public class ServerTweaksSettingsScreen extends BaseSettingsScreen {
         }
         if ("moderator".equals(selectedRole)) {
             for (String perm : PERMS) {
-                if (y + 14 > top && y < bottom) {
+                if (y >= top && y + 12 <= bottom) {
                     boolean on = permOn(selectedName, perm);
                     Checks.box(graphics, panelL + 12, y, 10, on, ACCENT);
                     graphics.drawString(font, Component.translatable("screen." + Features.MODID + ".server_tweaks.perm." + perm),
@@ -509,38 +548,42 @@ public class ServerTweaksSettingsScreen extends BaseSettingsScreen {
         graphics.disableScissor();
         int content = infos.size() * 20 + ("moderator".equals(selectedRole) ? PERMS.length * 14 + 8 : 0);
         int max = Math.max(0, content - Math.max(1, bottom - top));
+        maxScroll = max;
         scroll = Mth.clamp(scroll, 0, max);
-        ScrollBar.draw(graphics, panelR, top, bottom, scroll, max, ACCENT, v -> scroll = v);
+        ScrollBar.draw(graphics, panelR, top, bottom, scroll, max, ACCENT, v -> {scroll = v; listMotion.snap(v);});
     }
 
     private void drawFaceColumn(GuiGraphics graphics, int mouseX, int mouseY, int top, int bottom, boolean requestInv) {
         List<PlayerInfo> infos = onlineInfo();
         int y = top - scroll;
-        graphics.enableScissor(panelL + 4, top, panelL + 156, bottom);
+        int edge = Math.min(156,panelR-panelL-184);
+        graphics.enableScissor(panelL + 4, top, panelL + edge, bottom);
         for (PlayerInfo info : infos) {
-            if (y + 20 > top && y < bottom) {
+            if (y >= top && y + 18 <= bottom) {
                 String name = info.getProfile().getName();
                 boolean on = name.equals(selectedName);
-                boolean hover = mouseX >= panelL + 8 && mouseX < panelL + 150 && mouseY >= y && mouseY < y + 18;
+                boolean hover = mouseX >= panelL + 8 && mouseX < panelL + edge - 6 && mouseY >= y && mouseY < y + 18;
                 if (on || hover) {
-                    graphics.fill(panelL + 8, y, panelL + 150, y + 18, on ? 0xFF241C30 : 0xFF1E1A24);
+                    graphics.fill(panelL + 8, y, panelL + edge - 6, y + 18, on ? 0xFF241C30 : 0xFF1E1A24);
                 }
                 PlayerFaceRenderer.draw(graphics, info.getSkinLocation(), panelL + 10, y + 3, 12);
-                graphics.drawString(font, font.plainSubstrByWidth(name, 110), panelL + 26, y + 5, 0xF0F0F0, false);
+                graphics.drawString(font, font.plainSubstrByWidth(name, edge-36), panelL + 26, y + 5, 0xF0F0F0, false);
                 String who = name;
-                hits.add(new Hit(panelL + 8, y, 142, 18, () -> choosePlayer(who, requestInv)));
+                hits.add(new Hit(panelL + 8, y, edge-14, 18, () -> choosePlayer(who, requestInv)));
             }
             y += 20;
         }
         graphics.disableScissor();
         int max = Math.max(0, infos.size() * 20 - Math.max(1, bottom - top));
+        maxScroll = max;
         scroll = Mth.clamp(scroll, 0, max);
-        ScrollBar.draw(graphics, panelL + 152, top, bottom, scroll, max, ACCENT, v -> scroll = v);
+        ScrollBar.draw(graphics, panelL + edge - 4, top, bottom, scroll, max, ACCENT, v -> {scroll = v; listMotion.snap(v);});
     }
 
     private void drawInventory(GuiGraphics graphics, int mouseX, int mouseY, int left, int top) {
         check(graphics, left, top, editInv, "server_tweaks.edit", () -> editInv = !editInv);
-        if (FeaturesConfig.serverInvView.isEmpty()) {
+        if (FeaturesConfig.serverInvView.isEmpty()
+                || !FeaturesConfig.serverInvView.get(0).equalsIgnoreCase(selectedName)) {
             graphics.drawString(font, Component.translatable("screen." + Features.MODID + ".server_tweaks.pick_player"),
                     left, top + 20, 0x9A9AA4, false);
             return;
@@ -602,7 +645,9 @@ public class ServerTweaksSettingsScreen extends BaseSettingsScreen {
         graphics.disableScissor();
         int content = 12 + 22 + 4 + 18 * 4 + 8 + 12 + 18 * 3 + 40;
         int max = Math.max(0, content - Math.max(1, bottom - (top + 14)));
+        maxInventory = max;
         invScroll = Mth.clamp(invScroll, 0, max);
+        ScrollBar.draw(graphics,panelR,clipTop,bottom,invScroll,max,ACCENT,v->{invScroll=v;inventoryMotion.snap(v);});
     }
 
     private void paintSlot(GuiGraphics graphics, int x, int y, String key, java.util.Map<String, ItemStack> items) {
@@ -612,7 +657,7 @@ public class ServerTweaksSettingsScreen extends BaseSettingsScreen {
             graphics.renderItem(stack, x + 1, y + 1);
             graphics.renderItemDecorations(font, stack, x + 1, y + 1);
         }
-        boolean live = y + 18 > clipTop && y < clipBottom;
+        boolean live = y >= clipTop && y + 18 <= clipBottom;
         if (live && canEdit && editInv && !stack.isEmpty()) {
             hits.add(new Hit(x + 10, y - 1, 9, 9, () -> act("set " + selectedName + " " + key.replace(" ", "") + " minecraft:stone 0")));
             graphics.drawString(font, "x", x + 11, y - 1, 0xC96060, false);
@@ -836,6 +881,7 @@ public class ServerTweaksSettingsScreen extends BaseSettingsScreen {
 
     private void drawLines(GuiGraphics graphics, List<String> lines, int top) {
         int y = top - scroll;
+        if(lines.isEmpty()) graphics.drawString(font,tr(tab==7?"empty.log":"empty.mutes"),panelL+12,top+4,0xAAA9B3,false);
         int listBottom = panelBottom - 6;
         graphics.enableScissor(panelL + 4, top, panelR - 4, listBottom);
         for (String line : lines) {
@@ -846,8 +892,9 @@ public class ServerTweaksSettingsScreen extends BaseSettingsScreen {
         }
         graphics.disableScissor();
         int max = Math.max(0, lines.size() * 12 - Math.max(1, listBottom - top));
+        maxScroll = max;
         scroll = Mth.clamp(scroll, 0, max);
-        ScrollBar.draw(graphics, panelR, top, listBottom, scroll, max, ACCENT, v -> scroll = v);
+        ScrollBar.draw(graphics, panelR, top, listBottom, scroll, max, ACCENT, v -> {scroll = v; listMotion.snap(v);});
     }
 
     private void check(GuiGraphics graphics, int x, int y, boolean on, String key, Runnable action) {
@@ -911,11 +958,11 @@ public class ServerTweaksSettingsScreen extends BaseSettingsScreen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        if (tab == 5 && mouseX >= panelL + 160) {
-            invScroll = Math.max(0, invScroll - (int) (delta * 12));
+        if (tab == 5 && mouseX >= panelL + Math.min(160, panelR-panelL-180)) {
+            inventoryMotion.wheel(invScroll,-delta * 22,maxInventory);
             return true;
         }
-        scroll = Math.max(0, scroll - (int) (delta * 12));
+        listMotion.wheel(scroll,-delta * 22,maxScroll);
         return true;
     }
 

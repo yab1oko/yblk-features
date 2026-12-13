@@ -22,7 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class ItemWeightSettingsScreen extends BaseSettingsScreen {
-    private static final int PANEL = 0xFF16161C;
+    private static final int PANEL = yblk.features.client.ui.UiFrames.tint(0xFF121218, ItemWeightSettingsScreen.ACCENT, 8);
     private static final int ACCENT = 0xFFC4A15A;
     private static final int ROW = 16;
 
@@ -44,6 +44,7 @@ public class ItemWeightSettingsScreen extends BaseSettingsScreen {
     private int panelBottom;
     private int listTop;
     private int listBottom;
+    private final yblk.features.client.ui.ScrollMotion wheelMotion = new yblk.features.client.ui.ScrollMotion();
     private int scroll;
     private int maxScroll;
     private List<RegistrySuggest.Row> found = List.of();
@@ -59,16 +60,18 @@ public class ItemWeightSettingsScreen extends BaseSettingsScreen {
         panelL = (width - Math.min(430, width - 16)) / 2;
         panelR = width - panelL;
         panelTop = 22;
+        pages(panelL+8,panelR-6,panelTop+5,"load items");
         panelBottom = height - 32;
-        int x = panelL + 92;
         int col = (panelR - panelL) / 2;
-        capacityBox = num(x, panelTop + 28, 48, FeaturesConfig.itemWeightCapacity);
-        slowBox = num(x, panelTop + 46, 48, FeaturesConfig.itemWeightSlow);
-        sprintBox = num(x, panelTop + 64, 48, FeaturesConfig.itemWeightSprint);
-        hungerBox = num(x, panelTop + 82, 48, FeaturesConfig.itemWeightHunger);
-        strengthBox = num(x + col, panelTop + 28, 48, FeaturesConfig.itemWeightStrength);
-        wetBox = num(x + col, panelTop + 46, 48, FeaturesConfig.itemWeightWet);
-        slotBox = num(x + col, panelTop + 64, 48, FeaturesConfig.itemWeightSlotBonus);
+        int x = panelL + col - 52;
+        int form = panelTop + 24;
+        capacityBox = num(capacityBox, x, form + 22, 38, FeaturesConfig.itemWeightCapacity);
+        slowBox = num(slowBox, x, form + 40, 38, FeaturesConfig.itemWeightSlow * 100);
+        sprintBox = num(sprintBox, x, form + 58, 38, FeaturesConfig.itemWeightSprint * 100);
+        hungerBox = num(hungerBox, x, form + 76, 38, FeaturesConfig.itemWeightHunger * 100);
+        strengthBox = num(strengthBox, x + col, form + 22, 38, FeaturesConfig.itemWeightStrength * 100);
+        wetBox = num(wetBox, x + col, form + 40, 38, FeaturesConfig.itemWeightWet);
+        slotBox = num(slotBox, x + col, form + 58, 38, FeaturesConfig.itemWeightSlotBonus);
         addRenderableWidget(capacityBox);
         addRenderableWidget(slowBox);
         addRenderableWidget(sprintBox);
@@ -76,19 +79,33 @@ public class ItemWeightSettingsScreen extends BaseSettingsScreen {
         addRenderableWidget(strengthBox);
         addRenderableWidget(wetBox);
         addRenderableWidget(slotBox);
-        itemBox = field(panelL + 12, panelTop + 128, panelR - panelL - 90, pickedItem, "screen." + Features.MODID + ".item_weight.item");
-        weightBox = field(panelR - 74, panelTop + 128, 50, "1", "screen." + Features.MODID + ".item_weight.amount");
+        itemBox = field(panelL + 12, panelTop + 49, panelR - panelL - 136, itemBox == null ? pickedItem : itemBox.getValue(), "screen." + Features.MODID + ".item_weight.item");
+        weightBox = field(panelR - 119, panelTop + 49, 44, weightBox == null ? "1" : weightBox.getValue(), "screen." + Features.MODID + ".item_weight.amount");
         addRenderableWidget(itemBox);
         addRenderableWidget(weightBox);
-        listTop = panelTop + 148;
+        add = darkButton(panelR - 70, panelTop + 48, 58, 16, tr("add"), this::addWeight);
+        add.active = canEdit;
+        addRenderableWidget(add);
+        listTop = panelTop + 69;
         listBottom = panelBottom - 4;
-        addRenderableWidget(darkButton(width / 2 - 96, height - 26, 90, 18,
+        addRenderableWidget(reset = darkButton(width / 2 - 96, height - 26, 90, 18,
                 Component.translatable("screen." + Features.MODID + ".reset_section"), this::resetNumbers));
         addRenderableWidget(darkButton(width / 2 + 6, height - 26, 90, 18, Component.translatable("gui.done"), this::saveAndClose));
+        pageChanged();
     }
 
-    private EditBox num(int x, int y, int w, float value) {
-        EditBox box = field(x, y, w, trim(value), "");
+    private yblk.features.client.ui.DarkButton add, reset;
+    @Override
+    protected void pageChanged() {
+        hits.clear();
+        for (var field : List.of(capacityBox, slowBox, sprintBox, hungerBox, strengthBox, wetBox, slotBox))
+            field.visible = page == 0;
+        reset.visible = page == 0 && canEdit;
+        itemBox.visible = weightBox.visible = add.visible = page == 1;
+    }
+
+    private EditBox num(EditBox previous, int x, int y, int w, float value) {
+        EditBox box = field(x, y, w, previous == null ? trim(value) : previous.getValue(), "");
         box.setResponder(text -> markDirty());
         return box;
     }
@@ -120,12 +137,12 @@ public class ItemWeightSettingsScreen extends BaseSettingsScreen {
             FeaturesConfig.applyItemWeight(
                     FeaturesConfig.itemWeightEnabled,
                     parse(capacityBox.getValue(), FeaturesConfig.itemWeightCapacity),
-                    parse(slowBox.getValue(), FeaturesConfig.itemWeightSlow),
-                    parse(sprintBox.getValue(), FeaturesConfig.itemWeightSprint),
-                    parse(hungerBox.getValue(), FeaturesConfig.itemWeightHunger),
+                    parse(slowBox.getValue(), 100 * FeaturesConfig.itemWeightSlow) / 100f,
+                    parse(sprintBox.getValue(), 100 * FeaturesConfig.itemWeightSprint) / 100f,
+                    parse(hungerBox.getValue(), 100 * FeaturesConfig.itemWeightHunger) / 100f,
                     parse(wetBox.getValue(), FeaturesConfig.itemWeightWet),
                     parse(slotBox.getValue(), FeaturesConfig.itemWeightSlotBonus),
-                    parse(strengthBox.getValue(), FeaturesConfig.itemWeightStrength),
+                    parse(strengthBox.getValue(), 100 * FeaturesConfig.itemWeightStrength) / 100f,
                     FeaturesConfig.itemWeightOverrides,
                     true);
             if (minecraft != null && minecraft.getConnection() != null) {
@@ -136,10 +153,10 @@ public class ItemWeightSettingsScreen extends BaseSettingsScreen {
 
     private void resetNumbers() {
         capacityBox.setValue(trim(60f));
-        slowBox.setValue(trim(0.45f));
-        sprintBox.setValue(trim(0.70f));
-        hungerBox.setValue(trim(0.85f));
-        strengthBox.setValue(trim(0.5f));
+        slowBox.setValue("45");
+        sprintBox.setValue("70");
+        hungerBox.setValue("85");
+        strengthBox.setValue("50");
         wetBox.setValue(trim(1.75f));
         slotBox.setValue(trim(4f));
         markDirty();
@@ -147,9 +164,10 @@ public class ItemWeightSettingsScreen extends BaseSettingsScreen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        scroll = wheelMotion.update(scroll, maxScroll);
         hits.clear();
         found = List.of();
-        int content = 14 + Math.max(1, FeaturesConfig.itemWeightOverrides.size()) * ROW;
+        int content = 22 + Math.max(1, FeaturesConfig.itemWeightOverrides.size()) * ROW;
         maxScroll = Math.max(0, content - Math.max(1, listBottom - listTop));
         scroll = Mth.clamp(scroll, 0, maxScroll);
         renderBackground(graphics);
@@ -158,69 +176,71 @@ public class ItemWeightSettingsScreen extends BaseSettingsScreen {
         FeaturesScreen.drawGradientBorder(graphics, panelL, panelTop, panelR - panelL, panelBottom - panelTop, ACCENT, 0xFF0A0A0E);
         int x = panelL + 12;
         int col = (panelR - panelL) / 2;
-        label(graphics, "screen." + Features.MODID + ".item_weight.capacity", x, panelTop + 32);
-        dirtyDot(graphics, x + 78, panelTop + 28, changed(capacityBox, 60f));
-        dirtyDot(graphics, x + 78, panelTop + 46, changed(slowBox, 0.45f));
-        dirtyDot(graphics, x + 78, panelTop + 64, changed(sprintBox, 0.70f));
-        dirtyDot(graphics, x + 78, panelTop + 82, changed(hungerBox, 0.85f));
-        dirtyDot(graphics, x + col + 78, panelTop + 28, changed(strengthBox, 0.5f));
-        dirtyDot(graphics, x + col + 78, panelTop + 46, changed(wetBox, 1.75f));
-        dirtyDot(graphics, x + col + 78, panelTop + 64, changed(slotBox, 4f));
-        tip(x, panelTop + 28, 140, 16, Component.translatable("screen." + Features.MODID + ".item_weight.capacity.tip"));
-        tip(x, panelTop + 46, 140, 16, Component.translatable("screen." + Features.MODID + ".item_weight.slow.tip"));
-        tip(x, panelTop + 64, 140, 16, Component.translatable("screen." + Features.MODID + ".item_weight.sprint.tip"));
-        tip(x, panelTop + 82, 140, 16, Component.translatable("screen." + Features.MODID + ".item_weight.hunger.tip"));
-        tip(x + col, panelTop + 28, 140, 16, Component.translatable("screen." + Features.MODID + ".item_weight.strength.tip"));
-        tip(x + col, panelTop + 46, 140, 16, Component.translatable("screen." + Features.MODID + ".item_weight.wet.tip"));
-        tip(x + col, panelTop + 64, 140, 16, Component.translatable("screen." + Features.MODID + ".item_weight.slots.tip"));
-        label(graphics, "screen." + Features.MODID + ".item_weight.slow", x, panelTop + 50);
-        label(graphics, "screen." + Features.MODID + ".item_weight.sprint", x, panelTop + 68);
-        label(graphics, "screen." + Features.MODID + ".item_weight.hunger", x, panelTop + 86);
-        label(graphics, "screen." + Features.MODID + ".item_weight.strength", x + col, panelTop + 32);
-        label(graphics, "screen." + Features.MODID + ".item_weight.wet", x + col, panelTop + 50);
-        label(graphics, "screen." + Features.MODID + ".item_weight.slots", x + col, panelTop + 68);
-        graphics.drawString(font, Component.translatable("screen." + Features.MODID + ".item_weight.preset_armor"),
-                x, panelTop + 104, 0x9A9AA4, false);
-        graphics.drawString(font, Component.translatable("screen." + Features.MODID + ".item_weight.preset_other"),
-                x, panelTop + 114, 0x9A9AA4, false);
-
-        graphics.enableScissor(panelL + 4, listTop, panelR - 4, listBottom);
-        int y = listTop - scroll;
-        int rowW = panelR - panelL - 28;
-        if (y + 18 > listTop && y < listBottom) {
-            graphics.fill(x, y, x + 18, y + 18, 0xFF101014);
-            ItemStack icon = icon(itemBox.getValue());
-            if (icon.isEmpty()) {
-                graphics.drawString(font, "+", x + 5, y + 5, 0xFFC4A15A, false);
-            } else {
-                graphics.renderItem(icon, x + 1, y + 1);
+        if (page == 0) {
+            graphics.drawString(font, tr("load"), x, panelTop + 31, ACCENT, false);
+            graphics.drawString(font, tr("modifiers"), x + col, panelTop + 31, ACCENT, false);
+            float capacity = Math.max(1,parse(capacityBox.getValue(),60));
+            row(graphics,capacityBox,"capacity",60,"",0);
+            row(graphics,slowBox,"slow",45,"%",capacity);
+            row(graphics,sprintBox,"sprint",70,"%",capacity);
+            row(graphics,hungerBox,"hunger",85,"%",capacity);
+            row(graphics,strengthBox,"strength",50,"%",0);
+            row(graphics,wetBox,"wet",1.75f,"×",0);
+            row(graphics,slotBox,"slots",4,"",0);
+            int bar = panelTop+124;
+            int span = panelR-x-12;
+            graphics.fill(x,bar,x+span,bar+6,0xFF423C34);
+            EditBox[] fields = {slowBox,sprintBox,hungerBox};
+            int[] colors = {0xFF83D7C2,0xFFE0B964,0xFFF58888};
+            for (int i=0;i<fields.length;i++) {
+                float ratio = Mth.clamp(parse(fields[i].getValue(),0)/100f,0,1);
+                int start = x+Math.round(ratio*(span-1));
+                graphics.fill(start,bar,x+span,bar+6,colors[i]);
+                graphics.fill(start,bar-2,start+1,bar+8,0xFFF5F5FF);
+                graphics.fill(x-4,fields[i].getY()+2,x-2,fields[i].getY()+11,colors[i]);
             }
-            if (canEdit) {
-                hits.add(new Hit(x, y, 18, 18, this::openPick));
-            }
-            String chosen = icon.isEmpty()
-                    ? Component.translatable("screen." + Features.MODID + ".item_weight.item").getString()
-                    : icon.getHoverName().getString() + "  " + trim(ItemWeights.per(icon));
-            graphics.drawString(font, font.plainSubstrByWidth(chosen, rowW - 24), x + 22, y + 5, 0xFFD0D0D8, false);
-        }
-        y += 22;
-        if (FeaturesConfig.itemWeightOverrides.isEmpty() && y + ROW > listTop && y < listBottom) {
-            graphics.drawString(font, Component.translatable("screen." + Features.MODID + ".item_weight.empty"),
-                    x, y + 3, 0x6A6A72, false);
-        }
-        for (String line : FeaturesConfig.itemWeightOverrides) {
-            if (y + ROW > listTop && y < listBottom) {
-                graphics.drawString(font, font.plainSubstrByWidth(line, rowW - 12), x, y + 4, 0xF0F0F0, false);
-                graphics.drawString(font, "x", x + rowW - 8, y + 4, 0xC96060, false);
-                if (canEdit && y >= listTop && y + ROW <= listBottom) {
-                    String stored = line;
-                    hits.add(new Hit(x, y, rowW, ROW, () -> remove(stored)));
+            graphics.drawString(font,Component.translatable("screen.features.ui.bar"),x,bar+12,0xFFDFD4BA,false);
+        } else {
+            yblk.features.client.ui.HintLines.draw(graphics,font,Component.translatable("screen.features.ui.help"),x,panelTop+27,panelR-x-125,0xFFDFD4BA,2);
+            graphics.drawString(font,tr("amount"),panelR-119,panelTop+38,0xFFDFD4BA,false);
+            graphics.enableScissor(panelL + 4, listTop, panelR - 4, listBottom);
+            int y = listTop - scroll;
+            int rowW = panelR - panelL - 28;
+            if (y + 18 > listTop && y < listBottom) {
+                graphics.fill(x, y, x + 18, y + 18, 0xFF101014);
+                ItemStack icon = icon(itemBox.getValue());
+                if (icon.isEmpty()) {
+                    graphics.drawString(font, "+", x + 5, y + 5, 0xFFC4A15A, false);
+                } else {
+                    graphics.renderItem(icon, x + 1, y + 1);
                 }
+                if (canEdit) {
+                    hits.add(new Hit(x, y, 18, 18, this::openPick));
+                }
+                String chosen = icon.isEmpty()
+                        ? Component.translatable("screen.features.ui.choose").getString()
+                        : icon.getHoverName().getString() + "  " + trim(ItemWeights.per(icon));
+                graphics.drawString(font, font.plainSubstrByWidth(chosen, rowW - 24), x + 22, y + 5, 0xFFD0D0D8, false);
             }
-            y += ROW;
+            y += 22;
+            if (FeaturesConfig.itemWeightOverrides.isEmpty() && y + ROW > listTop && y < listBottom) {
+                graphics.drawString(font, Component.translatable("screen." + Features.MODID + ".item_weight.empty"),
+                        x, y + 3, 0x6A6A72, false);
+            }
+            for (String line : FeaturesConfig.itemWeightOverrides) {
+                if (y + ROW > listTop && y < listBottom) {
+                    graphics.drawString(font, font.plainSubstrByWidth(line, rowW - 12), x, y + 4, 0xF0F0F0, false);
+                    graphics.drawString(font, "x", x + rowW - 8, y + 4, 0xC96060, false);
+                    if (canEdit && y >= listTop && y + ROW <= listBottom) {
+                        String stored = line;
+                        hits.add(new Hit(x, y, rowW, ROW, () -> remove(stored)));
+                    }
+                }
+                y += ROW;
+            }
+            graphics.disableScissor();
+            ScrollBar.draw(graphics, panelR, listTop, listBottom, scroll, maxScroll, ACCENT, v -> scroll = v);
         }
-        graphics.disableScissor();
-        ScrollBar.draw(graphics, panelR, listTop, listBottom, scroll, maxScroll, ACCENT, v -> scroll = v);
         super.render(graphics, mouseX, mouseY, partialTick);
     }
 
@@ -246,8 +266,19 @@ public class ItemWeightSettingsScreen extends BaseSettingsScreen {
         return item == null ? ItemStack.EMPTY : new ItemStack(item);
     }
 
-    private void label(GuiGraphics graphics, String key, int x, int y) {
-        graphics.drawString(font, font.plainSubstrByWidth(Component.translatable(key).getString(), 76), x, y, 0xFFD0D0D8, false);
+    private Component tr(String id) { return Component.translatable("screen.features.item_weight." + id); }
+
+    private void row(GuiGraphics g, EditBox box, String key, float base, String unit, float capacity) {
+        int col = (panelR-panelL)/2;
+        int x = box.getX() - col + 64, y = box.getY();
+        int right = box.getX() - 6;
+        String suffix = capacity > 0 ? tr("from").getString() + " " + trim(Math.round(capacity * parse(box.getValue(),base) / 10f) / 10f) : "";
+        int labelW = right - x - (suffix.isEmpty() ? 0 : font.width(suffix)+4);
+        g.drawString(font, font.plainSubstrByWidth(tr(key).getString(),Math.max(1,labelW)), x,y+3,0xE2E2E8,false);
+        g.drawString(font,suffix,right-font.width(suffix),y+3,0xFF83D7C2,false);
+        g.drawString(font,unit,box.getX()+box.getWidth()+3,y+3,0xB6B6C0,false);
+        dirtyDot(g,x-6,y+5,changed(box,base));
+        tip(x,y,col-16,15,tr(key+".tip"));
     }
 
     private static float weightOf(String id) {
@@ -275,7 +306,14 @@ public class ItemWeightSettingsScreen extends BaseSettingsScreen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if ((keyCode == 257 || keyCode == 335) && itemBox.isFocused()) {
+        if ((keyCode == 257 || keyCode == 335) && (itemBox.isFocused() || weightBox.isFocused())) {
+            addWeight();
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    private void addWeight() {
             String stored = ItemWeights.line(itemBox.getValue().trim(), parse(weightBox.getValue(), 1f));
             if (stored != null && canEdit) {
                 List<String> next = new ArrayList<>(FeaturesConfig.itemWeightOverrides);
@@ -290,9 +328,6 @@ public class ItemWeightSettingsScreen extends BaseSettingsScreen {
                 pickedItem = "";
                 push();
             }
-            return true;
-        }
-        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     private void push() {
@@ -321,7 +356,7 @@ public class ItemWeightSettingsScreen extends BaseSettingsScreen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (mouseY >= listTop && mouseY < listBottom) {
-            scroll = Mth.clamp(scroll - (int) (delta * ROW), 0, maxScroll);
+            wheelMotion.wheel(scroll, -delta * ROW, maxScroll);
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, delta);
@@ -333,7 +368,8 @@ public class ItemWeightSettingsScreen extends BaseSettingsScreen {
 
     private static float parse(String raw, float fallback) {
         try {
-            return Float.parseFloat(raw.trim());
+            float v = Float.parseFloat(raw.trim().replace(',', '.'));
+            return Float.isFinite(v) ? v : fallback;
         } catch (NumberFormatException ignored) {
             return fallback;
         }
@@ -343,7 +379,7 @@ public class ItemWeightSettingsScreen extends BaseSettingsScreen {
         if (value == (int) value) {
             return Integer.toString((int) value);
         }
-        return Float.toString(value);
+        return Float.toString(Math.round(value * 1000f) / 1000f);
     }
 
     @Override

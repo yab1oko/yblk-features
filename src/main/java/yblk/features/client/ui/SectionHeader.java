@@ -14,8 +14,14 @@ public final class SectionHeader {
     }
 
     public static int draw(GuiGraphics graphics, Font font, int x, int y, Component text, int advance) {
+        return colored(graphics,font,x,y,text,advance,0xFFC79DF6);
+    }
+
+    public static int colored(GuiGraphics graphics, Font font, int x, int y, Component text, int advance, int accent) {
+        graphics.fill(x-3,y-2,x+font.width(text)+5,y+9,UiFrames.tint(0xFF16161C,accent,19));
+        graphics.fill(x-3,y-2,x-1,y+9,accent);
         SettingFocus.mark(graphics, text, x, y, font.width(text), 8);
-        graphics.drawString(font, text, x, y, 0xC8C8D0, false);
+        graphics.drawString(font, text, x, y, UiFrames.tint(accent,0xFFFFFFFF,65), false);
         return y + advance;
     }
 }
