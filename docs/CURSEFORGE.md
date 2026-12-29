@@ -21,7 +21,7 @@ Discord banner already on the page: `https://media.forgecdn.net/attachments/desc
 | **Slug** | `yblk-features` |
 | **Summary** | Toggleable gameplay modules for adventure maps and servers. |
 | **Categories** | Adventure and RPG; Utility & QoL; Server Utility |
-| **License** | All Rights Reserved |
+| **License** | [MPL-2.0 for code and CC BY 4.0 for original assets](../LICENSING.md) |
 | **Source** | https://github.com/yab1oko/yblk-features |
 
 ### Relations

@@ -53,3 +53,7 @@ Open the pause menu and click Features. Enable a module and open its settings. O
 ## Feedback
 
 Bugs, balance notes, and ideas: join the Discord — [yab1oko mods](https://discord.gg/tXMBWwSuRp).
+
+## Licensing
+
+[MPL-2.0 for code and CC BY 4.0 for original assets](LICENSING.md).
